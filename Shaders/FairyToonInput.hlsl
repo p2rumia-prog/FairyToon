@@ -105,17 +105,9 @@ CBUFFER_START(UnityPerMaterial)
     half   _WetSpecular;
     half   _WetEdgeDarken;
     half   _WetEdgeNoise;
-    float  _WetStreakAmount;
-    float  _WetStreakScale;
-    float  _WetStreakDarken;
-    float  _WetStreakBump;
-    float  _WetStreakFlow;
-    float  _WetStreakAxis;
+    half   _WetRainAmount;
     float  _WetFilm;
     float  _WetFilmStretch;
-    float  _WetDropAmount;
-    float  _WetDropScale;
-    half   _WetGlintAmount;
     half   _WetHaze;
     // Sheer fabric
     half   _SheerAmount;

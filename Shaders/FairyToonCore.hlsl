@@ -16,12 +16,9 @@ struct FairyToonSurface
 
     half   wet;         // shared soak/rain mask; zero in dry variants
     #if defined(_FT_WET)
-        half wetStreak;
-        float3 wetFilmNormal; // water bump only; preserve the fabric's own normal/specular
-        float3 wetAlong;      // nearest limb bone's axis on the surface (the way water runs); zero when no bone
-        half   wetDrop;       // tiny droplets on the streaks, coverage
-        half   wetShine;      // free water on a few stretches of the streaks (glint), coverage
-        float3 wetDropNormal; // the drop's dome normal (world)
+        half wetRain;
+        float3 wetAlong;      // gravity direction projected onto the surface
+        half   wetShine;      // rain streak gloss coverage
     #endif
     half   dissolveEdge;
     half2  layerDissolveEdges;
@@ -809,9 +806,9 @@ half3 FairyToonShade(FairyToonSurface s, float2 uv0)
     #endif
     #if defined(_FT_WET)
         // Soaked fabric loses its dry haze: the MatCap / rim sheen that makes sheer dark fabric (stockings) look light
-        // fades where it is wet, most on the soaked tracks. This is what makes wet read darker, not brighter.
+        // fades where it is wet, most on the rain streaks. This is what makes wet read darker, not brighter.
         half3 wetHazeBase = col;
-        half wetHaze = saturate((0.55 * s.wet + 0.45 * s.wetStreak) * _WetPorosity) * saturate(_WetHaze) * (_FT_WetDebug.y > 0.5 ? 0.0 : 1.0);
+        half wetHaze = saturate((0.55 * s.wet + 0.45 * s.wetRain) * _WetPorosity) * saturate(_WetHaze) * (_FT_WetDebug.y > 0.5 ? 0.0 : 1.0);
     #endif
     #if defined(_FT_MATCAP)
         col = FairyToonMatCap(s, l, col);

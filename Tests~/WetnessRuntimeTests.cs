@@ -63,6 +63,20 @@ static class WetnessRuntimeTests
         var g=Shader.values[Shader.PropertyToID("_FT_Wet0")];
         Near(g.x,2.95f,"line world Y"); Near(g.y,.67f,"global wet"); Near(g.z,-100000,"global surface"); Near(g.w,30,"global timer");
         Near(Shader.values[Shader.PropertyToID("_FT_Wet1")].x,.2f,"global rain");
+        Near(Shader.values[Shader.PropertyToID("_FT_WetRain1")].w,0,"unbound rain textures sets w=0");
+        Is(!Shader.values.ContainsKey(Shader.PropertyToID("_FT_WetBoneStart")),"no bone arrays published");
+        w.rainMask = new Texture2D(); w.rainNormal = new Texture2D();
+        w.transform.eulerAngles = new Vector3(0, 90f, 0);
+        w.Push();
+        var r0 = Shader.values[Shader.PropertyToID("_FT_WetRain0")];
+        var r1 = Shader.values[Shader.PropertyToID("_FT_WetRain1")];
+        Near(r0.x,.33f,"rainTileMetres"); Near(r0.y,20f,"rainFps"); Near(r0.z,.5f,"rainDarken"); Near(r0.w,.062f,"rainWaterLevel");
+        Near(r1.x,5f,"rainNormalStrength"); Near(r1.y,.283f,"rainNormalOpacity"); Near(r1.z,1f,"rainGloss"); Near(r1.w,1f,"bound rain textures sets w=1");
+        var rp = Shader.values[Shader.PropertyToID("_FT_WetRootPos")];
+        var rr = Shader.values[Shader.PropertyToID("_FT_WetRootRight")];
+        var rf = Shader.values[Shader.PropertyToID("_FT_WetRootForward")];
+        Near(rp.y,2f,"root pos y"); Near(rr.z,-1f,"root right rotated 90 deg"); Near(rf.x,1f,"root forward rotated 90 deg");
+        w.rainMask = null; w.rainNormal = null; w.transform.eulerAngles = Vector3.zero;
         Application.isPlaying=false; w.simulate=true;
         for(int i=0;i<200;i++) Step(w,1);
         Near(w.Wetness,.67f,"edit mode preserves serialized wetness by default");
@@ -81,6 +95,8 @@ static class WetnessRuntimeTests
         Step(w,9); Near(w.Wetness,.7f-.1f/90f,"play simulation independent of editor toggle");
         Call(w,"OnDisable"); Near(Shader.values[Shader.PropertyToID("_FT_Wet0")].y,0,"clear wet");
         Near(Shader.values[Shader.PropertyToID("_FT_Wet1")].x,0,"clear rain");
+        Near(Shader.values[Shader.PropertyToID("_FT_WetRain1")].w,0,"clear rain bound flag");
+        Is(Shader.textures[Shader.PropertyToID("_FT_WetRainMask")] == null && Shader.textures[Shader.PropertyToID("_FT_WetRainNormal")] == null, "clear rain textures");
         Console.WriteLine("Wetness runtime: "+checks+" assertions passed (production sources; Unity API test doubles).");
     }
 }
@@ -89,12 +105,14 @@ namespace UnityEngine
     class ExecuteAlways:Attribute {} class DisallowMultipleComponent:Attribute {}
     class RequireComponent:Attribute {public RequireComponent(Type t){}}
     class Tooltip:Attribute {public Tooltip(string s){}}
+    class Header:Attribute {public Header(string s){}}
     class Min:Attribute {public Min(float x){}}
     class Range:Attribute {public Range(float a,float b){}}
     class SerializeField:Attribute {}
     class RuntimeInitializeOnLoadMethodAttribute:Attribute {public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t){}}
     enum RuntimeInitializeLoadType {SubsystemRegistration}
     public class Object {public static implicit operator bool(Object o)=>o!=null;}
+    public class Texture2D:Object {}
     public class MonoBehaviour:Object
     {
         public Transform transform=new Transform(); public BoxCollider box; public bool isActiveAndEnabled=true;
@@ -104,6 +122,8 @@ namespace UnityEngine
     public class Transform
     {
         public Vector3 position,eulerAngles,lossyScale=Vector3.one;
+        public Vector3 right => new Vector3(Mathf.Cos(eulerAngles.y*Mathf.Deg2Rad),0,-Mathf.Sin(eulerAngles.y*Mathf.Deg2Rad));
+        public Vector3 forward => new Vector3(Mathf.Sin(eulerAngles.y*Mathf.Deg2Rad),0,Mathf.Cos(eulerAngles.y*Mathf.Deg2Rad));
         public Vector3 TransformPoint(Vector3 p) {p=Vector3.Scale(p,lossyScale);float a=eulerAngles.y*Mathf.Deg2Rad;
             return position+new Vector3(p.x*Mathf.Cos(a)+p.z*Mathf.Sin(a),p.y,-p.x*Mathf.Sin(a)+p.z*Mathf.Cos(a));}
     }
@@ -128,8 +148,11 @@ namespace UnityEngine
     public struct Color {public Color(float a,float b,float c,float d){}}
     public static class Gizmos {public static Color color;public static void DrawLine(Vector3 a,Vector3 b){}}
     public static class Shader
-    {public static Dictionary<int,Vector4> values=new Dictionary<int,Vector4>();public static int PropertyToID(string s)=>s.GetHashCode();
-        public static void SetGlobalVector(int i,Vector4 v)=>values[i]=v;}
+    {public static Dictionary<int,Vector4> values=new Dictionary<int,Vector4>();
+        public static Dictionary<int,Object> textures=new Dictionary<int,Object>();
+        public static int PropertyToID(string s)=>s.GetHashCode();
+        public static void SetGlobalVector(int i,Vector4 v)=>values[i]=v;
+        public static void SetGlobalTexture(int i,Object t)=>textures[i]=t;}
     public static class Time {public static float deltaTime;public static double realtimeSinceStartupAsDouble;}
     public static class Application {public static bool isPlaying=true;public static bool IsPlaying(GameObject o)=>isPlaying;}
     public static class Mathf
