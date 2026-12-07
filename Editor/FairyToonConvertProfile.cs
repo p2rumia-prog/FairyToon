@@ -66,5 +66,7 @@ namespace NW.FairyToon.Editor
         public FairyToonEndfieldMetalStyle MetalStyle = FairyToonEndfieldMetalStyle.Auto;
         /// <summary>Gently boost authored HDR Glitter intensity while keeping per-material particle size and density.</summary>
         public bool BoostGlitterHDR = true;
+        /// <summary>Preserve unmasked MatCap 1st/2nd during Endfield upgrade (useful for satin/stocking sheen).</summary>
+        public bool PreserveUnmaskedMatCap;
     }
 }

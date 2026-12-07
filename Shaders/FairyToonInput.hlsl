@@ -119,6 +119,10 @@ CBUFFER_START(UnityPerMaterial)
     half4  _SheerColor;
     half   _SheerPower;
     half   _SheerAlpha;
+    float4 _SheerMask_ST;
+    half   _SheerNormalStrength;
+    half   _SheerRimAlpha;
+    half   _SheerUnattenuatedGloss;
 
     // Normal map
     float4 _BumpMap_ST;
@@ -544,6 +548,7 @@ TEXTURE2D(_BacklightColorTex);
 TEXTURE2D(_GlitterColorTex);
 TEXTURE2D(_GlitterShapeTex);
 TEXTURE2D(_AlphaMask);
+TEXTURE2D(_SheerMask);
 TEXTURE2D(_DissolveMask);
 TEXTURE2D(_DissolveNoiseMask);
 TEXTURE2D(_Main2ndTex); SAMPLER(sampler_Main2ndTex);
@@ -673,7 +678,7 @@ SAMPLER(sampler_ft_linear_clamp);
         #define FT_DISSOLVE_VARYINGS
         #define FT_TRANSFER_DISSOLVE(i,o) o.uv0.zw = i.positionOS.xy; o.normalWS.w = i.positionOS.z;
         #define FT_DISSOLVE_POSITION_OS(i) float3(i.uv0.zw, i.normalWS.w)
-    #elif defined(FAIRYTOON_PASS_DEPTH) || defined(FAIRYTOON_PASS_SHADOWCASTER) || defined(FAIRYTOON_PASS_CHARSHADOW)
+    #elif defined(FAIRYTOON_PASS_DEPTH) || defined(FAIRYTOON_PASS_TWOPASS_PRE) || defined(FAIRYTOON_PASS_SHADOWCASTER) || defined(FAIRYTOON_PASS_CHARSHADOW)
         #define FT_DISSOLVE_VARYINGS
         #define FT_TRANSFER_DISSOLVE(i,o) o.normalWS = i.positionOS.xyz;
         #define FT_DISSOLVE_POSITION_OS(i) i.normalWS

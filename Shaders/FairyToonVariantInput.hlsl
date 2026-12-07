@@ -70,6 +70,11 @@
     float _GemVRParallaxStrength;
 #endif
 
+#if defined(FAIRYTOON_TWOPASS_TRANSPARENT)
+#define FT_VARIANT_PROPERTIES \
+    half _PreCutoff;
+#endif
+
 #include "FairyToonInput.hlsl"
 
 #if defined(FAIRYTOON_REFRACTION)

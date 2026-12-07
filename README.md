@@ -584,16 +584,17 @@ Not converted:
 | Distance fade, AudioLink, parallax / POM, main 1st UV animation | Dropped; distance-fade strength is additionally checked. |
 | Tessellation, Overlay, FakeShadow | Special geometry / rendering dropped; best-effort mode from variant name. |
 | Lite / Multi | Shared inputs copied into full FairyToon; specialized layout / shading reported. |
-| Two-pass transparent | Two-pass back faces dropped. |
+| Two-pass transparent | Mapped to `FairyToon/TwoPassTransparent` (`PrePass` depth-priming + `UniversalForward`). |
 | Extra outline texture adjustment, custom MatCap normals / UVs, independent outline rendering / stencil | Unsupported non-default inputs reported; shared outline lighting, color, width and base stencil remain. |
 | Forward-add, encryption / bookkeeping | Explicitly ignored by the dropped-value report. Fur state names copy to the Fur shader; mode-derived blend/depth states are rebuilt. |
 
 ## Separate heavy rendering shaders
 
-Rendering Mode offers **Opaque, Cutout, Transparent, Refraction, Fur, Gem**. The first three use `FairyToon`; the others swap to separate shader assets. Named values, texture references and texture scale/offset survive swaps and a return to the main shader. Optical surfaces and the Fur body retain shared toon / `_FT_ENDFIELD` lighting, normals, layers and emissions; Fur shells use the smaller source-style lighting path below. All special shaders expose the parity-fixed shared properties, including third shadows, backface controls and Gamma reflection scalars. The shared input's default-empty `FT_VARIANT_PROPERTIES` adds constants only in the special shaders, identically in every pass of each shader.
+Rendering Mode offers **Opaque, Cutout, Transparent, Refraction, Fur, Gem, Two-Pass Transparent**. The first three use `FairyToon`; the others swap to separate shader assets. Optical surfaces, Two-Pass Transparent and the Fur body retain shared toon / `_FT_ENDFIELD` lighting, normals, layers and emissions; Fur shells use the smaller source-style lighting path below. All special shaders expose the parity-fixed shared properties, including third shadows, backface controls and Gamma reflection scalars. The shared input's default-empty `FT_VARIANT_PROPERTIES` adds constants only in the special shaders, identically in every pass of each shader.
 
 | Installed lilToon file / shader name | FairyToon destination |
 |---|---|
+| `lts_twotrans` / `Hidden/lilToonTwoPassTransparent` | `FairyToon/TwoPassTransparent` |
 | `lts_ref` / `Hidden/lilToonRefraction` | `FairyToon/Refraction`, Blur off |
 | `lts_ref_blur` / `Hidden/lilToonRefractionBlur` | `FairyToon/Refraction`, Blur on |
 | `lts_fur` / `Hidden/lilToonFur` | `FairyToon/Fur`, Transparent |

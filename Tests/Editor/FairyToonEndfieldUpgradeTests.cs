@@ -71,6 +71,48 @@ namespace NW.FairyToon.Editor.Tests
                     HasBumpMap = true,
                     BumpScale = 1.2f
                 }));
+
+            Assert.AreEqual(FairyToonEndfieldSurfaceClass.SheerStocking,
+                FairyToonEndfieldUpgrader.ClassifySurface(new FairyToonEndfieldUpgrader.SourceSignals
+                {
+                    MaterialName = "Airi_Stocking",
+                    IsTransparent = true,
+                    HasMainTex = true,
+                    HasRimShade = true,
+                    RimShadeColor = new Color(0.25f, 0.25f, 0.25f, 1f),
+                    HasMatCap = true,
+                    HasMatCapMask = false,
+                    HasMatCapUnattenuated = true
+                }));
+        }
+
+        [Test]
+        public void SheerStockingRecipePreservesUnmaskedMatCapAndSkipsDarkRimShadeCrush()
+        {
+            var signals = new FairyToonEndfieldUpgrader.SourceSignals
+            {
+                MaterialName = "KnitStocking",
+                IsTransparent = true,
+                HasMainTex = true,
+                HasRimShade = true,
+                RimShadeColor = new Color(0.30f, 0.30f, 0.30f, 1f),
+                HasMatCap = true,
+                HasMatCapMask = false,
+                HasMatCapUnattenuated = true,
+                MatCapBlend = 0.85f,
+                HasMatCap2nd = true,
+                HasMatCap2ndMask = false,
+                MatCap2ndBlend = 0.32f
+            };
+            var recipe = FairyToonEndfieldUpgrader.ComputeRecipe(signals, new FairyToonConvertOptions());
+            Assert.AreEqual(FairyToonEndfieldSurfaceClass.SheerStocking, recipe.SurfaceClass);
+            Assert.IsTrue(recipe.PreserveUnmaskedMatCap);
+            Assert.IsTrue(recipe.PreserveUnmaskedMatCap2nd);
+            Assert.Greater(recipe.Clearcoat, 0.1f);
+            Assert.Greater(recipe.EnvironmentStrength, 0.4f);
+            Assert.Greater(recipe.AuthorRimAlphaScale, 0.5f);
+            Assert.AreEqual(0f, recipe.EFRimDepth, 1e-4f);
+            Assert.IsFalse(recipe.PreserveOutline);
         }
 
         [Test]
@@ -279,6 +321,39 @@ namespace NW.FairyToon.Editor.Tests
                 if (AssetDatabase.IsValidFolder(tempRoot))
                     AssetDatabase.DeleteAsset(tempRoot);
             }
+        }
+
+        [Test]
+        public void TransparentNonStockingWithUnmaskedMatCapOrWaterSheerNameIsNotHijackedAsSheerStocking()
+        {
+            var ribbonSignals = new FairyToonEndfieldUpgrader.SourceSignals
+            {
+                MaterialName = "MAYO_Hair_Front_Ribbon",
+                FolderName = "Materials",
+                IsTransparent = true,
+                HasMainTex = true,
+                HasMatCap = true,
+                HasMatCapMask = false,
+                HasMatCapUnattenuated = true,
+                SheerAmount = 0f,
+            };
+            Assert.AreNotEqual(
+                FairyToonEndfieldSurfaceClass.SheerStocking,
+                FairyToonEndfieldUpgrader.ClassifySurface(ribbonSignals),
+                "Transparent non-stocking material with unmasked MatCap must not be reclassified as SheerStocking.");
+
+            var waterSheerSignals = new FairyToonEndfieldUpgrader.SourceSignals
+            {
+                MaterialName = "MizuMuse_Jersey_Black_WetSheer",
+                FolderName = "WetSheer",
+                IsTransparent = true,
+                HasMainTex = true,
+                SheerAmount = 0f,
+            };
+            Assert.AreNotEqual(
+                FairyToonEndfieldSurfaceClass.SheerStocking,
+                FairyToonEndfieldUpgrader.ClassifySurface(waterSheerSignals),
+                "WaterSheer / WetSheer cloth must not be reclassified as SheerStocking.");
         }
     }
 }

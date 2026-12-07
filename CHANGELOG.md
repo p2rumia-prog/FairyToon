@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Sheer denier and two-pass transparent stocking foundation (all new controls default to 0.3.0 output, leaving existing materials unchanged):
+  - Extended `_Sheer*` in `FairyToon` and `FairyToon/TwoPassTransparent` with `_SheerMask` (R-channel sheer zone mask to keep thigh bands, waistbands, seams, and gussets opaque), `_SheerNormalStrength` (defaults to 1; blends geometric and mapped normals for flicker-free silhouettes over knit normal maps), `_SheerRimAlpha` (defaults to 0 = preserve base alpha; pulls grazing silhouettes toward opaque while keeping transparent holes clear), and `_SheerUnattenuatedGloss` (defaults to 0; compensates `SrcAlpha` attenuation on Endfield direct/env specular, clearcoat, and fabric sheen across sheer centers).
+  - Added `FairyToon/TwoPassTransparent` shader with depth-priming `PrePass` (`SRPDefaultUnlit`, supporting `_PreCull`, `_PreZWrite`, `_PreZTest`, `_PreCutoff`, `_PreOffsetFactor`, `_PreOffsetUnits`) + full `UniversalForward` pass (including `_FT_ENDFIELD`, `_FT_WET`, `_Sheer*`, `_Bump2ndMap`, `MatCap 1/2`, `RimShade`, `RimLight`), mapped automatically from lilToon `TwoPassTransparent` in `FairyToonConverter` and managed by `FairyToonMaterialSetup` (with `ShadowCaster` / `FairyToonCharacterShadow` disabled by default).
+  - Added `FairyToonEndfieldSurfaceClass.SheerStocking` and `FairyToonConvertOptions.PreserveUnmaskedMatCap` in `FairyToonEndfieldUpgrader` so transparent sheer/stocking materials preserve unmasked MatCap 1st/2nd and are not crushed by `DarkRimShadeMesh`.
+
 ## 0.3.0
 
 - Endfield P0+P1 material punch upgrade (all new controls default to 0, leaving 0.2.3 materials unchanged):

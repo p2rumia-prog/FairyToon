@@ -65,7 +65,8 @@ function countProgram(source, origin, resolveInclude, stages = ['vertex', 'fragm
 function report(projectRoot, packageCache, shaders) {
     const resolveInclude = includeResolver(projectRoot, packageCache);
     return shaders.map(shader => {
-        const file = path.join(projectRoot, 'Packages/com.nw.fairytoon/Shaders', shader === 'FairyToon' ? 'FairyToon.shader' : 'FairyToon' + shader + '.shader');
+        const pkgFile = path.join(projectRoot, 'Packages/com.nw.fairytoon/Shaders', shader === 'FairyToon' ? 'FairyToon.shader' : 'FairyToon' + shader + '.shader');
+        const file = fs.existsSync(pkgFile) ? pkgFile : path.join(__dirname, '../Shaders', shader === 'FairyToon' ? 'FairyToon.shader' : 'FairyToon' + shader + '.shader');
         const passes = parseShader(fs.readFileSync(file, 'utf8')).map(pass => ({
             name: pass.name, ...countProgram(pass.source, file, resolveInclude, pass.stages),
         }));

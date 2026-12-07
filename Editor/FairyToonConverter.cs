@@ -31,7 +31,8 @@ namespace NW.FairyToon.Editor
             : Mode == FairyToonMaterialSetup.Transparent ? "Transparent"
             : Mode == FairyToonMaterialSetup.Refraction ? "Refraction"
             : Mode == FairyToonMaterialSetup.Fur ? "Fur"
-            : Mode == FairyToonMaterialSetup.Gem ? "Gem" : "Opaque";
+            : Mode == FairyToonMaterialSetup.Gem ? "Gem"
+            : Mode == FairyToonMaterialSetup.TwoPassTransparent ? "TwoPassTransparent" : "Opaque";
 
         public string ToMarkdown() => new[] { this }.ToMarkdown();
     }
@@ -175,6 +176,10 @@ namespace NW.FairyToon.Editor
                     target.SetFloat("_FurMode", variant.FurMode);
                     FairyToonMaterialSetup.SetFurShellDefaults(target, variant.FurMode);
                 }
+                if (variant.Mode == FairyToonMaterialSetup.TwoPassTransparent)
+                {
+                    FairyToonMaterialSetup.SetTwoPassTransparentDefaults(target);
+                }
                 // Preserve the effective source order as an explicit queue, even when it matches this shader's default.
                 // Apply preserves authored offsets; lilToon defaults include Transparent 2460 and Refraction 2900.
                 if (snapshot.renderQueue != target.renderQueue)
@@ -193,7 +198,7 @@ namespace NW.FairyToon.Editor
                 }
                 if (options.UpgradeToEndfield)
                 {
-                    if (variant.Mode <= FairyToonMaterialSetup.Transparent)
+                    if (variant.Mode <= FairyToonMaterialSetup.Transparent || variant.Mode == FairyToonMaterialSetup.TwoPassTransparent)
                         FairyToonEndfieldUpgrader.Apply(snapshot, target, report.SourcePath, resolvedTargetPath, variant.Outline, options, report);
                     else
                         report.AppliedOverrides.Add("Endfield upgrade skipped on special optical mode (" + FairyToonMaterialSetup.GetShaderName(variant.Mode) + ").");
@@ -337,6 +342,7 @@ namespace NW.FairyToon.Editor
                 : Contains(variant, "Refraction") ? FairyToonMaterialSetup.Refraction
                 : Contains(variant, "Fur") ? FairyToonMaterialSetup.Fur
                 : Contains(variant, "Cutout") ? FairyToonMaterialSetup.Cutout
+                : Contains(variant, "TwoPass") && Contains(variant, "Transparent") ? FairyToonMaterialSetup.TwoPassTransparent
                 : Contains(variant, "Transparent") ? FairyToonMaterialSetup.Transparent : FairyToonMaterialSetup.Opaque;
             int furMode = Contains(variant, "TwoPass") ? FairyToonMaterialSetup.FurTwoPass
                 : Contains(variant, "Cutout") ? FairyToonMaterialSetup.FurCutout : FairyToonMaterialSetup.FurTransparent;
@@ -368,7 +374,7 @@ namespace NW.FairyToon.Editor
                 else if (mode <= FairyToonMaterialSetup.Transparent && source.IsKeywordEnabled("UNITY_UI_CLIP_RECT")) mode = FairyToonMaterialSetup.Transparent;
                 else Add(report.UnsupportedFeatures, "Multi mode unavailable; used shader-name fallback");
             }
-            if (Contains(variant, "TwoPass") && mode != FairyToonMaterialSetup.Fur)
+            if (Contains(variant, "TwoPass") && mode != FairyToonMaterialSetup.Fur && mode != FairyToonMaterialSetup.TwoPassTransparent)
                 Add(report.UnsupportedFeatures, "Two-pass back faces dropped");
             if (Contains(variant, "FurOnly")) Add(report.UnsupportedFeatures, "Fur-only base suppression unavailable; base surface included");
             return new VariantMapping

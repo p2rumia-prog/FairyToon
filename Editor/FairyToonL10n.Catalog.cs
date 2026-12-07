@@ -514,6 +514,7 @@ namespace NW.FairyToon.Editor
             Add("ft.ModeRefraction", "[high-load] Refraction", "[高負荷] 屈折", "[高负载] 折射");
             Add("ft.ModeFur", "[high-load] Fur", "[高負荷] ファー", "[高负载] 毛发");
             Add("ft.ModeGem", "[high-load] Gem", "[高負荷] 宝石", "[高负载] 宝石");
+            Add("ft.ModeTwoPassTransparent", "Two-Pass Transparent", "半透明 (2Pass)", "双 Pass 半透明");
             Add("sTransparentMode", "Transparent Mode", "透過モード", "透明模式");
             Add("sMSDFTexture", "MSDF Texture", "MSDF テクスチャ", "MSDF 纹理");
             Add("sAngle", "Angle", "角度", "角度");
@@ -1046,6 +1047,12 @@ namespace NW.FairyToon.Editor
             Add("p:_OutlineWidthMask", "Width Mask", "幅マスク", "宽度蒙版");
             Add("p:_OutlineZBias", "Z Bias", "Z Bias", "深度偏移");
             Add("p:_PBRMap", "PBR Map (R metallic, G reflectivity, B AO, A smoothness)", "PBR マップ（R 金属、G 反射率、B AO、A 滑らかさ）", "PBR 贴图（R 金属，G 反射率，B AO，A 平滑）");
+            Add("p:_PreCull", "PrePass Cull Mode", "プリパスのカリングモード", "预通道剔除模式");
+            Add("p:_PreCutoff", "PrePass Alpha Cutoff", "プリパスのアルファカットオフ", "预通道 Alpha 裁剪");
+            Add("p:_PreOffsetFactor", "PrePass Offset Factor", "プリパスのオフセット係数", "预通道深度偏移系数");
+            Add("p:_PreOffsetUnits", "PrePass Offset Units", "プリパスのオフセット単位", "预通道深度偏移单位");
+            Add("p:_PreZTest", "PrePass ZTest", "プリパスの深度テスト", "预通道深度测试");
+            Add("p:_PreZWrite", "PrePass ZWrite", "プリパスの深度書き込み", "预通道深度写入");
             Add("p:_Reflectance", "Reflectance", "反射率", "反射率");
             Add("p:_ReflectionApplyTransparency", "Apply Transparency", "透明度を適用", "应用透明度");
             Add("p:_ReflectionBlendMode", "Blend Mode", "合成モード", "混合模式");
@@ -1137,7 +1144,11 @@ namespace NW.FairyToon.Editor
             Add("p:_SheerAlpha", "Sheer Min Alpha", "シアーの最小アルファ", "薄纱最小 Alpha");
             Add("p:_SheerAmount", "Sheer", "シアー", "薄纱");
             Add("p:_SheerColor", "Sheer Skin Color", "シアーの肌色", "薄纱肤色");
+            Add("p:_SheerMask", "Sheer Mask (R)", "シアーマスク（R）", "薄纱蒙版（R）");
+            Add("p:_SheerNormalStrength", "Sheer Normal Strength", "シアーの法線強度", "薄纱法线强度");
             Add("p:_SheerPower", "Sheer Edge Falloff", "シアーの端の減衰", "薄纱边缘衰减");
+            Add("p:_SheerRimAlpha", "Sheer Rim Alpha", "シアーの輪郭アルファ", "薄纱轮廓 Alpha");
+            Add("p:_SheerUnattenuatedGloss", "Sheer Gloss Compensation", "シアーの光沢補正", "薄纱光泽防衰减");
             Add("p:_SkinLUT", "Skin Shadow LUT (32 slices of 32 x 32)", "肌の影 LUT（32×32 が 32 枚）", "皮肤阴影 LUT（32 张 32×32）");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");

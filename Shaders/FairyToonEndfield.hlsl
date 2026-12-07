@@ -649,8 +649,16 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
         half3 metalTarget = lerp(metalBase, metalEdge, metalFresnel);
         F = lerp(F, metalTarget, saturate(e.metallic * _EFMetalGrazingColor.a));
     }
+    half sheerGlossComp = 1.0;
+    #if defined(_SURFACE_TYPE_TRANSPARENT)
+        if (_SheerAmount > 0.0 && _SheerUnattenuatedGloss > 0.0)
+        {
+            half invAlpha = s.alpha > 1e-4 ? min(1.0 / max(s.alpha, 0.12), 8.0) : 1.0;
+            sheerGlossComp = lerp(1.0, invAlpha, _SheerUnattenuatedGloss);
+        }
+    #endif
     half3 specLight = lerp(ambient + topLight, lightColor + topLight, day);
-    col += min(max(D * vis - 6e-5, 0.0), 20.0) * F * specWeight * specLight * _EFSpecular;
+    col += min(max(D * vis - 6e-5, 0.0), 20.0) * F * specWeight * specLight * _EFSpecular * sheerGlossComp;
     #if !defined(_FT_EF_SKIN)
         UNITY_BRANCH if (_EFClearcoat > 0.0)
         {
@@ -670,7 +678,7 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
             float ccD = ccA2 / (ccDenom * ccDenom);
             float ccVis = 1.0 / (4.0 * ccNoV + 2.0 * ccRough);
             half ccF = 0.04 + 0.76 * pow(1.0 - ccNoV, 5.0);
-            col += min(max(ccD * ccVis - 6e-5, 0.0), 24.0) * ccF * ccMask * specWeight * specLight * _EFSpecular;
+            col += min(max(ccD * ccVis - 6e-5, 0.0), 24.0) * ccF * ccMask * specWeight * specLight * _EFSpecular * sheerGlossComp;
         }
     #endif
     #endif
@@ -769,7 +777,7 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
     half ess = envBRDF.x + envBRDF.y;
     envSpec *= 1.0 + iblF * (1.0 - ess) / max(ess, 0.001);
     half3 aoEnv = lerp(aoAmbientColor, max(aoAmbientColor, lerp(0.18, 0.38, brightMetal)), e.metallic * saturate(_EFEnvContrast));
-    col += env * envSpec * aoEnv * _EFEnvironment;
+    col += env * envSpec * aoEnv * _EFEnvironment * sheerGlossComp;
     UNITY_BRANCH if (_EFFabricSheen > 0.0)
     {
         // Dark-safe microfiber sheen: proportional tint (no flat grey floor on black cloth), tightened to lit fold crests.
@@ -778,7 +786,7 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
         half sheenD = pow(1.0 - NoV, 3.8) * sheenLight;
         half lumaD = Luminance(diffuseLit);
         half3 fiberTint = lerp(diffuseLit, lumaD.xxx * 1.18 + min(lumaD * 0.35, 0.010), 0.45);
-        col += sheenD * _EFFabricSheen * 0.50 * (1.0 - e.metallic) * aoAmbientColor * fiberTint * mainSum;
+        col += sheenD * _EFFabricSheen * 0.50 * (1.0 - e.metallic) * aoAmbientColor * fiberTint * mainSum * sheerGlossComp;
     }
     UNITY_BRANCH if (_EFClearcoat > 0.0)
     {
@@ -792,7 +800,7 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
         half ccPerceptual = saturate(1.0 - ccSmooth);
         half3 ccEnv = FairyToonEFEnvReflection(ccR, s.positionWS, s.screenUV, ccPerceptual, ambient);
         half ccF = 0.04 + 0.76 * pow(1.0 - ccNoV, 5.0);
-        col += ccEnv * ccF * ccMaskIbl * aoAmbientColor * max(_EFEnvironment, 0.35);
+        col += ccEnv * ccF * ccMaskIbl * aoAmbientColor * max(_EFEnvironment, 0.35) * sheerGlossComp;
     }
     #endif
 

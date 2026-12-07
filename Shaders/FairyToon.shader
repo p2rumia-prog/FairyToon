@@ -289,6 +289,10 @@ Shader "FairyToon"
         _SheerColor ("Sheer Skin Color", Color) = (0.62, 0.46, 0.4, 1)
         _SheerPower ("Sheer Edge Falloff", Range(0.5, 8)) = 2.5
         _SheerAlpha ("Sheer Min Alpha", Range(0, 1)) = 0.95
+        _SheerMask ("Sheer Mask (R)", 2D) = "white" {}
+        _SheerNormalStrength ("Sheer Normal Strength", Range(0, 1)) = 1
+        _SheerRimAlpha ("Sheer Rim Alpha", Range(0, 1)) = 0
+        _SheerUnattenuatedGloss ("Sheer Gloss Compensation", Range(0, 1)) = 0
 
         // Normal Map
         [Toggle(_NORMALMAP)] _UseBumpMap ("Normal Map", Int) = 0

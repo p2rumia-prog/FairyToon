@@ -178,7 +178,7 @@ test('converter chooses the destination before loss auditing and maps named and 
         .replace(/\b(?:string|int|bool|float)\s+/g, 'let ')
         .replace(/VariantFeatures\[i,\s*(\d)\]/g, 'VariantFeatures[i][$1]')
         .replace(/(\d+\.\d+)f\b/g, '$1');
-    const constants = { Opaque: 0, Cutout: 1, Transparent: 2, Refraction: 3, Fur: 4, Gem: 5, FurTransparent: 0, FurCutout: 1, FurTwoPass: 2 };
+    const constants = { Opaque: 0, Cutout: 1, Transparent: 2, Refraction: 3, Fur: 4, Gem: 5, TwoPassTransparent: 6, FurTransparent: 0, FurCutout: 1, FurTwoPass: 2 };
     const run = new Function('source', 'report', 'FairyToonMaterialSetup', 'Contains', 'VariantFeatures', 'Add', 'IsNumber', 'Number', 'Mathf', body);
     const mapping = (shaderName, mode) => {
         const report = { SourceShader: shaderName, UnsupportedFeatures: [], AppliedOverrides: { Add() {} } };
@@ -192,6 +192,7 @@ test('converter chooses the destination before loss auditing and maps named and 
         ['Hidden/lilToonRefraction', 3, 0, false], ['Hidden/lilToonRefractionBlur', 3, 0, true],
         ['Hidden/lilToonFur', 4, 0, false], ['Hidden/lilToonFurCutout', 4, 1, false], ['Hidden/lilToonFurTwoPass', 4, 2, false],
         ['Hidden/lilToonGem', 5, 0, false],
+        ['Hidden/lilToonTwoPassTransparent', 6, 0, false],
     ]) {
         const actual = mapping(name);
         assert.deepEqual([actual.Mode, actual.FurMode, actual.Blur], [expectedMode, furMode, blur], name);
