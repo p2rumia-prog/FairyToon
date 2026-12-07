@@ -720,12 +720,12 @@ namespace NW.FairyToon.Editor
             Glitter();
             if (PrimaryMode() == FairyToonMaterialSetup.Gem) Gem();
             Group("sAdvanced");
-            if (PrimaryMode() != FairyToonMaterialSetup.Fur && PrimaryMode() != FairyToonMaterialSetup.Gem)
+            if (PrimaryMode() != FairyToonMaterialSetup.Fur && PrimaryMode() != FairyToonMaterialSetup.Gem && PrimaryMode() != FairyToonMaterialSetup.TwoPassTransparent)
                 Outline();
             if (AnyRunsWholeDissolve()) Dissolve();
             if (PrimaryMode() == FairyToonMaterialSetup.Refraction) Refraction();
             if (PrimaryMode() == FairyToonMaterialSetup.Fur) Fur();
-            if (PrimaryMode() != FairyToonMaterialSetup.Refraction && PrimaryMode() != FairyToonMaterialSetup.Fur && PrimaryMode() != FairyToonMaterialSetup.Gem)
+            if (PrimaryMode() != FairyToonMaterialSetup.Refraction && PrimaryMode() != FairyToonMaterialSetup.Fur && PrimaryMode() != FairyToonMaterialSetup.Gem && PrimaryMode() != FairyToonMaterialSetup.TwoPassTransparent)
                 SeeThrough();
             Stencil();
             Rendering();
@@ -939,7 +939,7 @@ namespace NW.FairyToon.Editor
                 EditorGUI.indentLevel--;
             }
             DrawZWrite();
-            if (AnyCoverage(FairyToonMaterialSetup.Cutout, FairyToonMaterialSetup.Transparent, FairyToonMaterialSetup.Fur))
+            if (AnyCoverage(FairyToonMaterialSetup.Cutout, FairyToonMaterialSetup.Transparent, FairyToonMaterialSetup.Fur, FairyToonMaterialSetup.TwoPassTransparent))
                 P("_Cutoff", "Cutoff");
             P("_AAStrength");
             EndSection();
@@ -2274,7 +2274,7 @@ namespace NW.FairyToon.Editor
         private void SheerFabric()
         {
 
-            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
+            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerMask", "_SheerNormalStrength", "_SheerRimAlpha", "_SheerUnattenuatedGloss", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
             if (!BeginSection("Sheer", "ft.Sheer", null, false, PropertyBlock.Sheer)) return;
             P("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.");
             var amount = Prop("_SheerAmount");
@@ -2283,6 +2283,10 @@ namespace NW.FairyToon.Editor
                 P("_SheerColor", "Skin Color", "Skin seen through the fabric (already dimmed by it).");
                 P("_SheerPower", "Edge Falloff", "Higher keeps the skin to the part facing the view; the edges show the fabric colour.");
                 P("_SheerAlpha", "Min Alpha", "Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.");
+                if (Prop("_SheerRimAlpha") != null) P("_SheerRimAlpha");
+                if (Prop("_SheerMask") != null) { P("_SheerMask"); ScaleOffset("_SheerMask"); }
+                if (Prop("_SheerNormalStrength") != null) P("_SheerNormalStrength");
+                if (Prop("_SheerUnattenuatedGloss") != null) P("_SheerUnattenuatedGloss");
             }
             EndSection();
         }
@@ -2841,11 +2845,13 @@ namespace NW.FairyToon.Editor
                 "|" + L10n.Tr("Render Queue"), "|" + L10n.Tr("Enable GPU Instancing"), "|" + L10n.Tr("Double Sided Global Illumination"),
                 "_SrcBlend", "_DstBlend", "_SrcBlendAlpha", "_DstBlendAlpha", "_ZWrite", "_ZTest", "_OffsetFactor", "_OffsetUnits", "_Cull", "|Alpha To Coverage (hair)");
             bool fur = SelectedRenderingMode(FairyToonMaterialSetup.Fur) && SearchAllows("_FurCull", "_FurZClip", "_FurZTest", "_FurColorMask", "_FurOffsetFactor", "_FurOffsetUnits", "_FurSrcBlend", "_FurDstBlend", "_FurSrcBlendAlpha", "_FurDstBlendAlpha", "_FurZWrite", "_FurAlphaToMask");
+            bool twoPass = SelectedRenderingMode(FairyToonMaterialSetup.TwoPassTransparent) && SearchAllows("_PreCull", "_PreZWrite", "_PreZTest", "_PreCutoff", "_PreOffsetFactor", "_PreOffsetUnits");
             bool outlineHit = Prop("_OutlineCull") != null
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Fur)
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Gem)
+                && !SelectedRenderingMode(FairyToonMaterialSetup.TwoPassTransparent)
                 && Searching && RowVisible("_OutlineCull", "sCullMode");
-            if (!queue && !fur && !outlineHit) return;
+            if (!queue && !fur && !twoPass && !outlineHit) return;
             if (!BeginSection("Rendering", "sRenderingSetting", null, false, PropertyBlock.Rendering, true, false)) return;
             if (!Searching || LabelOnly("sRenderingReset"))
             {
@@ -2878,6 +2884,7 @@ namespace NW.FairyToon.Editor
             outlineNext = LayoutChoice("outline-next", Prop("_OutlineCull") != null
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Fur)
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Gem)
+                && !SelectedRenderingMode(FairyToonMaterialSetup.TwoPassTransparent)
                 && (!Searching || RowVisible("_OutlineCull", "sCullMode")));
             if (outlineNext) m_BoxStyle = s_OuterBeforeOutline;
             OpenBox(FairyToonL10n.Text("sRendering"), null, PropertyBlock.Rendering, true);
@@ -2952,10 +2959,21 @@ namespace NW.FairyToon.Editor
                 }
                 CloseBox();
             }
+            if (twoPass && OpenBox(FairyToonL10n.Text("ft.ModeTwoPassTransparent"), null, null, true))
+            {
+                P("_PreCull");
+                P("_PreZWrite");
+                P("_PreZTest");
+                P("_PreCutoff");
+                P("_PreOffsetFactor");
+                P("_PreOffsetUnits");
+                CloseBox();
+            }
             // lilToon puts Outline Cull in its own box under Rendering. FairyToon has no separate outline ZTest or colour mask.
             bool outline = LayoutChoice("outline-next", Prop("_OutlineCull") != null
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Fur)
                 && !SelectedRenderingMode(FairyToonMaterialSetup.Gem)
+                && !SelectedRenderingMode(FairyToonMaterialSetup.TwoPassTransparent)
                 && (!Searching || RowVisible("_OutlineCull", "sCullMode")));
             if (!outline) return;
             // Adjacent margins use max, so the 5 px gap is its own rect. 5 / 1.5 = 3.333 pt, which is 5 device px.
@@ -3058,7 +3076,8 @@ namespace NW.FairyToon.Editor
                 FairyToonL10n.Text("sRenderingModeTransparent"),
                 FairyToonL10n.Text("ft.ModeRefraction"),
                 FairyToonL10n.Text("ft.ModeFur"),
-                FairyToonL10n.Text("ft.ModeGem")
+                FairyToonL10n.Text("ft.ModeGem"),
+                FairyToonL10n.Text("ft.ModeTwoPassTransparent")
             });
             bool changed = EditorGUI.EndChangeCheck();
             EditorGUI.showMixedValue = false;
@@ -3125,7 +3144,8 @@ namespace NW.FairyToon.Editor
         }
 
         private bool SelectedSpecialMode() => SelectedRenderingMode(FairyToonMaterialSetup.Refraction)
-        || SelectedRenderingMode(FairyToonMaterialSetup.Fur) || SelectedRenderingMode(FairyToonMaterialSetup.Gem);
+        || SelectedRenderingMode(FairyToonMaterialSetup.Fur) || SelectedRenderingMode(FairyToonMaterialSetup.Gem)
+        || SelectedRenderingMode(FairyToonMaterialSetup.TwoPassTransparent);
 
         /// <summary>Shuriken header with a foldout arrow, optional feature toggle, and lilToon's gear menu.</summary>
         /// <remarks>A section whose feature toggle is off stays closed, as in lilToon. The gear copies this section's properties.</remarks>
@@ -3621,7 +3641,8 @@ namespace NW.FairyToon.Editor
                 if (material == null) continue;
                 int mode = FairyToonMaterialSetup.GetRenderingMode(material);
                 // Refraction composites with coverage 1, so Apply Transparency does nothing there.
-                if (mode == FairyToonMaterialSetup.Transparent || mode == FairyToonMaterialSetup.Gem)
+                if (mode == FairyToonMaterialSetup.Transparent || mode == FairyToonMaterialSetup.Gem
+                    || mode == FairyToonMaterialSetup.TwoPassTransparent)
                     return true;
                 if (mode != FairyToonMaterialSetup.Fur || !material.HasProperty("_FurMode")) continue;
                 if (Mathf.RoundToInt(material.GetFloat("_FurMode")) != FairyToonMaterialSetup.FurCutout) return true;

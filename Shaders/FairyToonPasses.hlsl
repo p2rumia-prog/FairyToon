@@ -442,18 +442,46 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
         s.albedo = 1.0 - (1.0 - a * _EFIrisGlowColor.rgb) * (1.0 - c);
     #endif
     // Sheer fabric: looking straight through one thin layer shows what is under it; towards the edges the view crosses
-    // more fabric and the stocking colour takes over (thin denier). The fabric takes on the skin tone (_SheerColor) and,
-    // on a Transparent material, also lets the skin below show (lower alpha, at most half way, so the fabric stays read).
-    // Wet streaks then make it darker and more opaque (FairyToonApplyWetDetails).
+    // more fabric and the stocking colour takes over (thin denier). _SheerMask (R) isolates sheer leg zones from opaque
+    // bands/seams/gussets, _SheerNormalStrength blends geometric and mapped normals for flicker-free silhouettes, and
+    // _SheerRimAlpha (>0) pulls grazing edges toward opaque while keeping _AlphaMask cutouts (open-crotch / thigh-high /
+    // torn holes) strictly discarded with zero depth write, zero grazing-angle resurrection, and zero AA dark fringe.
+    // Special optical/strand shaders (Refraction, Gem, Fur) compose coverage internally and never apply sheer clip/tint.
+    #if !defined(FAIRYTOON_REFRACTION) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_INCLUDED)
     if (_SheerAmount > 0.0)
     {
-        half through = pow(saturate(s.layers.nv), _SheerPower) * _SheerAmount;
+        #if defined(_SURFACE_TYPE_TRANSPARENT)
+            // Enforce _AlphaMask / base alpha cutout strictly before Fresnel sheer math so alpha ~= 0 cutouts never
+            // resurrect under _SheerRimAlpha at grazing angles and never write depth. Keep 0.3.0 _Cutoff == 0 behavior
+            // unchanged when neither _SheerRimAlpha nor _AlphaMaskMode is active.
+            half sheerCutout = (_SheerRimAlpha > 0.0 || _AlphaMaskMode > 0.5) ? max(_Cutoff, 0.001) : _Cutoff;
+            clip(s.alpha - sheerCutout);
+        #endif
+        half sheerMask = SAMPLE_TEXTURE2D(_SheerMask, sampler_MainTex, s.uvMain * _SheerMask_ST.xy + _SheerMask_ST.zw).r;
+        float3 sheerOrigN = s.origN;
+        #if defined(_FT_ENDFIELD)
+            sheerOrigN = s.facing < 0.0 ? -sheerOrigN : sheerOrigN;
+        #else
+            sheerOrigN = FairyToonFacingNormal(sheerOrigN, s.facing);
+        #endif
+        half sheerNV = _SheerNormalStrength < 0.999
+            ? saturate(abs(dot(SafeNormalize(lerp(sheerOrigN, s.N, _SheerNormalStrength)), s.V)))
+            : saturate(s.layers.nv);
+        half sheerCurve = pow(sheerNV, _SheerPower);
+        half through = sheerCurve * _SheerAmount * sheerMask;
         s.albedo = lerp(s.albedo, _SheerColor.rgb, through);
         #if defined(_SURFACE_TYPE_TRANSPARENT)
-            // _SheerAlpha: alpha where the fabric is most see-through (facing the view); 1 at the edges.
-            s.alpha *= lerp(1.0, _SheerAlpha, pow(saturate(s.layers.nv), _SheerPower));
+            half baseAlpha = s.alpha;
+            // Only boost grazing rim opacity on solid/high-coverage fabric (baseAlpha > 0.50); keep soft AA cutout
+            // transitions (baseAlpha <= 0.50) strictly <= baseAlpha so feathered borders never form opaque black rings.
+            half rimAlpha = _SheerRimAlpha > 0.0
+                ? lerp(baseAlpha, max(baseAlpha, _SheerRimAlpha), smoothstep(0.50, 0.95, baseAlpha))
+                : baseAlpha;
+            half targetAlpha = lerp(rimAlpha, baseAlpha * _SheerAlpha, sheerCurve);
+            s.alpha = lerp(baseAlpha, targetAlpha, sheerMask);
         #endif
     }
+    #endif
     #if defined(_FT_WET)
         FairyToonApplyWet(s, input.uv0);
         FairyToonApplyWetDetails(s, input.uv0);
@@ -697,7 +725,7 @@ half4 FairyToonCharShadowFragment(FairyToonDepthVaryings input, FRONT_FACE_TYPE 
 }
 #endif
 
-#if defined(FAIRYTOON_PASS_DEPTH)
+#if defined(FAIRYTOON_PASS_DEPTH) || defined(FAIRYTOON_PASS_TWOPASS_PRE)
 FairyToonDepthVaryings FairyToonDepthVertex(FairyToonAttributes input)
 {
     FairyToonDepthVaryings output = (FairyToonDepthVaryings)0;
@@ -713,6 +741,19 @@ FairyToonDepthVaryings FairyToonDepthVertex(FairyToonAttributes input)
     FT_TRANSFER_LAYERS(input, output)
     return output;
 }
+#endif
+
+#if defined(FAIRYTOON_PASS_TWOPASS_PRE)
+half4 FairyToonTwoPassPreFragment(FairyToonDepthVaryings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANTIC) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    clip(FairyToonLayeredBase(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0))).a - max(_PreCutoff, 0.001));
+    return 0;
+}
+#endif
+
+#if defined(FAIRYTOON_PASS_DEPTH)
 
 half FairyToonDepthFragment(FairyToonDepthVaryings input, FRONT_FACE_TYPE isFront : FRONT_FACE_SEMANTIC) : SV_Target
 {

@@ -63,6 +63,38 @@ namespace NW.FairyToon.Editor.Tests
         }
 
         [Test]
+        public void TwoPassTransparentModeConfiguresPrePassAndDisablesShadowCasters()
+        {
+            var material = new Material(Shader.Find(FairyToon.ShaderName));
+            try
+            {
+                Assert.IsTrue(FairyToonMaterialSetup.SetRenderingMode(material, FairyToonMaterialSetup.TwoPassTransparent));
+                Assert.AreEqual(FairyToonMaterialSetup.TwoPassTransparentShaderName, material.shader.name);
+                Assert.AreEqual(FairyToonMaterialSetup.TwoPassTransparent, FairyToonMaterialSetup.GetRenderingMode(material));
+                Assert.IsTrue(material.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"));
+                Assert.IsTrue(material.GetShaderPassEnabled("SRPDefaultUnlit"));
+                Assert.IsFalse(material.GetShaderPassEnabled("ShadowCaster"));
+                Assert.IsFalse(material.GetShaderPassEnabled(FairyToon.CharacterShadowLightMode));
+                Assert.IsFalse(material.IsKeywordEnabled("_FT_OUTLINE"));
+                Assert.AreEqual(1f, material.GetFloat("_ZWrite"), 1e-4f);
+                Assert.AreEqual(1f, material.GetFloat("_PreZWrite"), 1e-4f);
+                Assert.AreEqual(material.GetFloat("_Cull"), material.GetFloat("_PreCull"), 1e-4f);
+                Assert.AreEqual(material.GetFloat("_Cutoff"), material.GetFloat("_PreCutoff"), 1e-4f);
+                Assert.LessOrEqual(material.GetFloat("_Cutoff"), 0.01f);
+                Assert.IsTrue(material.HasProperty("_PreCull"));
+                Assert.IsTrue(material.HasProperty("_PreZWrite"));
+                Assert.IsTrue(material.HasProperty("_PreCutoff"));
+                Assert.IsTrue(material.HasProperty("_PreOffsetFactor"));
+                Assert.IsTrue(material.HasProperty("_PreOffsetUnits"));
+                Assert.IsTrue(material.HasProperty("_SheerMask"));
+                Assert.IsTrue(material.HasProperty("_SheerNormalStrength"));
+                Assert.IsTrue(material.HasProperty("_SheerRimAlpha"));
+                Assert.IsTrue(material.HasProperty("_SheerUnattenuatedGloss"));
+            }
+            finally { Object.DestroyImmediate(material); }
+        }
+
+        [Test]
         public void ConversionRetainsDecalVectorsAndReportsUnsupportedPlayback()
         {
             var lil = Shader.Find("lilToon");

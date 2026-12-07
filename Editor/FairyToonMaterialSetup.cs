@@ -8,11 +8,12 @@ namespace NW.FairyToon.Editor
     public static class FairyToonMaterialSetup
     {
         // Rendering modes select a shader; _TransparentMode remains coverage (0/1/2) in every shader.
-        public const int Opaque = 0, Cutout = 1, Transparent = 2, Refraction = 3, Fur = 4, Gem = 5;
+        public const int Opaque = 0, Cutout = 1, Transparent = 2, Refraction = 3, Fur = 4, Gem = 5, TwoPassTransparent = 6;
         public const int FurTransparent = 0, FurCutout = 1, FurTwoPass = 2;
         public const string RefractionShaderName = "FairyToon/Refraction";
         public const string FurShaderName = "FairyToon/Fur";
         public const string GemShaderName = "FairyToon/Gem";
+        public const string TwoPassTransparentShaderName = "FairyToon/TwoPassTransparent";
         internal const string ManagedHairQueueTag = "FairyToonManagedHairQueue";
         public const int RoleNone = 0, RoleFace = 1, RoleHair = 2;
         public const int ShadingLilToon = 0, ShadingEndfield = 1;
@@ -20,7 +21,8 @@ namespace NW.FairyToon.Editor
 
         public static bool IsFairyToonShader(Shader shader) => shader != null
             && (shader.name == FairyToon.ShaderName || shader.name == RefractionShaderName
-                || shader.name == FurShaderName || shader.name == GemShaderName);
+                || shader.name == FurShaderName || shader.name == GemShaderName
+                || shader.name == TwoPassTransparentShaderName);
 
         public static int GetRenderingMode(Material material)
         {
@@ -28,6 +30,7 @@ namespace NW.FairyToon.Editor
             if (material.shader.name == RefractionShaderName) return Refraction;
             if (material.shader.name == FurShaderName) return Fur;
             if (material.shader.name == GemShaderName) return Gem;
+            if (material.shader.name == TwoPassTransparentShaderName) return TwoPassTransparent;
             return Mathf.Clamp(Mathf.RoundToInt(Get(material, "_TransparentMode")), Opaque, Transparent);
         }
 
@@ -39,6 +42,7 @@ namespace NW.FairyToon.Editor
                 case Refraction: return RefractionShaderName;
                 case Fur: return FurShaderName;
                 case Gem: return GemShaderName;
+                case TwoPassTransparent: return TwoPassTransparentShaderName;
                 default: return null;
             }
         }
@@ -48,7 +52,7 @@ namespace NW.FairyToon.Editor
             switch (renderingMode)
             {
                 case Cutout: return (int)RenderQueue.AlphaTest;
-                case Transparent: return (int)RenderQueue.Transparent;
+                case Transparent: case TwoPassTransparent: return (int)RenderQueue.Transparent;
                 case Refraction: case Gem: return (int)RenderQueue.Transparent - 100;
                 case Fur: return furMode == FurCutout ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Transparent;
                 default: return (int)RenderQueue.Geometry;
@@ -81,8 +85,18 @@ namespace NW.FairyToon.Editor
             // Gem's shader and lilToon both default ZWrite to 0. Every other mode starts at 1.
             material.SetFloat("_ZWrite", mode == Gem ? 0f : 1f);
             if (mode == Gem && material.HasProperty("_Cull")) material.SetFloat("_Cull", 0f);
-            // Fur and Gem hide the Outline section but keep its saved values. Reset must not change them.
-            if (mode != Fur && mode != Gem && material.HasProperty("_OutlineCull")) material.SetFloat("_OutlineCull", 1f);
+            // Fur, Gem and TwoPassTransparent hide the Outline section but keep its saved values. Reset must not change them.
+            if (mode != Fur && mode != Gem && mode != TwoPassTransparent && material.HasProperty("_OutlineCull")) material.SetFloat("_OutlineCull", 1f);
+            if (mode == TwoPassTransparent)
+            {
+                if (material.HasProperty("_Cull")) material.SetFloat("_Cull", 0f);
+                if (material.HasProperty("_PreCull")) material.SetFloat("_PreCull", 0f);
+                if (material.HasProperty("_PreZWrite")) material.SetFloat("_PreZWrite", 1f);
+                if (material.HasProperty("_PreZTest")) material.SetFloat("_PreZTest", (int)CompareFunction.LessEqual);
+                if (material.HasProperty("_PreCutoff")) material.SetFloat("_PreCutoff", 0.001f);
+                if (material.HasProperty("_PreOffsetFactor")) material.SetFloat("_PreOffsetFactor", 0f);
+                if (material.HasProperty("_PreOffsetUnits")) material.SetFloat("_PreOffsetUnits", 0f);
+            }
             if (mode == Fur)
             {
                 material.SetFloat("_FurZTest", (int)CompareFunction.LessEqual);
@@ -126,15 +140,35 @@ namespace NW.FairyToon.Editor
             }
             if (renderingMode <= Transparent) material.SetFloat("_TransparentMode", renderingMode);
             // A mode change restores that mode's depth default. A later edit of ZWrite is left alone by Apply.
-            if (renderingMode == Opaque || renderingMode == Cutout)
+            if (renderingMode == Opaque || renderingMode == Cutout || renderingMode == TwoPassTransparent)
                 material.SetFloat("_ZWrite", 1f);
             else if (renderingMode == Gem)
                 material.SetFloat("_ZWrite", 0f);
+            if (renderingMode == TwoPassTransparent)
+                SetTwoPassTransparentDefaults(material);
             // Explicit transitions migrate canonical defaults; Apply also repairs incompatible coverage queues.
             material.renderQueue = useDefaultQueue ? GetDefaultRenderQueue(renderingMode, furMode) : previousQueue;
             if (renderingMode == Fur) SetFurShellDefaults(material, furMode);
             Apply(material);
             return true;
+        }
+
+        internal static void SetTwoPassTransparentDefaults(Material material)
+        {
+            if (material == null) return;
+            material.SetFloat("_ZWrite", 1f);
+            if (material.HasProperty("_PreZWrite")) material.SetFloat("_PreZWrite", 1f);
+            if (material.HasProperty("_PreZTest")) material.SetFloat("_PreZTest", (int)CompareFunction.LessEqual);
+            if (material.HasProperty("_Cull") && material.HasProperty("_PreCull"))
+                material.SetFloat("_PreCull", material.GetFloat("_Cull"));
+            bool hasAlphaMask = material.HasProperty("_AlphaMaskMode") && material.GetFloat("_AlphaMaskMode") > 0.5f;
+            float cutoff = material.HasProperty("_Cutoff") ? material.GetFloat("_Cutoff") : 0.001f;
+            // Synchronize PrePass and Forward cutoffs so semi-transparent fabrics never punch invisible depth holes.
+            if (!hasAlphaMask && cutoff >= 0.49f)
+                cutoff = 0.001f;
+            cutoff = Mathf.Max(cutoff, 0.001f);
+            if (material.HasProperty("_Cutoff")) material.SetFloat("_Cutoff", cutoff);
+            if (material.HasProperty("_PreCutoff")) material.SetFloat("_PreCutoff", cutoff);
         }
 
         public static bool SetFurMode(Material material, int furMode)
@@ -209,6 +243,7 @@ namespace NW.FairyToon.Editor
             bool special = renderingMode >= Refraction;
             bool fur = renderingMode == Fur;
             bool gem = renderingMode == Gem;
+            bool twoPass = renderingMode == TwoPassTransparent;
             int furMode = Mathf.Clamp(Mathf.RoundToInt(Get(material, "_FurMode")), FurTransparent, FurTwoPass);
             bool furTwoPass = fur && furMode == FurTwoPass;
             // Read the previous Apply state before the coverage keyword is updated below.
@@ -328,9 +363,9 @@ namespace NW.FairyToon.Editor
             SetKeyword(material, "_FT_MAIN_LAYERS", On(material, "_UseMain2ndTex") || On(material, "_UseMain3rdTex"));
             SetKeyword(material, "_FT_EMISSION", On(material, "_UseEmission") || On(material, "_UseEmission2nd"));
             bool outline = On(material, "_UseOutline");
-            SetKeyword(material, "_FT_OUTLINE", outline && !fur && !gem);
-            // Fur reserves this tag for its body; Gem reserves it for the black PRE draw.
-            material.SetShaderPassEnabled("SRPDefaultUnlit", fur || gem || outline);
+            SetKeyword(material, "_FT_OUTLINE", outline && !fur && !gem && !twoPass);
+            // Fur reserves this tag for its body; Gem for its black PRE draw; TwoPassTransparent for its depth PrePass.
+            material.SetShaderPassEnabled("SRPDefaultUnlit", fur || gem || twoPass || outline);
 
             if (special)
             {

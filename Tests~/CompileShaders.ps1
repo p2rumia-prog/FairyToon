@@ -2,7 +2,7 @@
 param(
  [string]$ProjectRoot = (Resolve-Path "$PSScriptRoot/../../..").Path,
  [string]$PackageCache = (Join-Path $ProjectRoot 'Library/PackageCache'),
- [ValidateSet('FairyToon','Refraction','Fur','Gem')][string[]]$Shaders = @('FairyToon','Refraction','Fur','Gem'),
+ [ValidateSet('FairyToon','Refraction','Fur','Gem','TwoPassTransparent')][string[]]$Shaders = @('FairyToon','Refraction','Fur','Gem','TwoPassTransparent'),
  [string[]]$Models = @('Toon','Endfield','EndfieldSkin','EndfieldFace','EndfieldHair','EndfieldEye'),
  [ValidateSet('Opaque','Cutout','Transparent')][string]$Coverage = 'Cutout',
  [switch]$NoLayers,
@@ -69,16 +69,22 @@ public static class FairyToonOfflineCompiler {
  static IntPtr Data(IntPtr b) { return ((BlobPtr)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(b),3*IntPtr.Size),typeof(BlobPtr)))(b); }
  static UIntPtr Size(IntPtr b) { return ((BlobSize)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(b),4*IntPtr.Size),typeof(BlobSize)))(b); }
  static string Text(IntPtr b) { return b==IntPtr.Zero ? "" : Marshal.PtrToStringAnsi(Data(b)); }
- public static string Compile(string root,string packageCache,string source,string entry,string target,string uniformOverrides) {
+ public static string Compile(string root,string packageCache,string fairyToonRoot,string source,string entry,string target,string uniformOverrides) {
   var paths=new Dictionary<IntPtr,string>();var packages=new Dictionary<string,string>();
   foreach(string dir in Directory.GetDirectories(packageCache)) packages[Path.GetFileName(dir).Split('@')[0]]=dir;
+  if(!string.IsNullOrEmpty(fairyToonRoot)) packages["com.nw.fairytoon"]=fairyToonRoot;
   OpenFn open=delegate(IntPtr self,int kind,IntPtr filename,IntPtr parent,out IntPtr data,out uint length) {
    data=IntPtr.Zero;length=0;
    try {
     string name=Marshal.PtrToStringAnsi(filename).Replace('/',Path.DirectorySeparatorChar),path;
     if(name.StartsWith("Packages"+Path.DirectorySeparatorChar)) {
-     path=Path.Combine(root,name);
-     if(!File.Exists(path)) { string[] parts=name.Split(Path.DirectorySeparatorChar); if(packages.ContainsKey(parts[1])) path=Path.Combine(packages[parts[1]],string.Join(Path.DirectorySeparatorChar.ToString(),parts,2,parts.Length-2)); }
+     string[] parts=name.Split(Path.DirectorySeparatorChar);
+     if(parts.Length>2 && parts[1]=="com.nw.fairytoon" && !string.IsNullOrEmpty(fairyToonRoot)) {
+      path=Path.Combine(fairyToonRoot,string.Join(Path.DirectorySeparatorChar.ToString(),parts,2,parts.Length-2));
+     } else {
+      path=Path.Combine(root,name);
+      if(!File.Exists(path) && packages.ContainsKey(parts[1])) path=Path.Combine(packages[parts[1]],string.Join(Path.DirectorySeparatorChar.ToString(),parts,2,parts.Length-2));
+     }
     } else path=Path.Combine(paths.ContainsKey(parent) ? Path.GetDirectoryName(paths[parent]) : root,name);
     string includeText=File.ReadAllText(path).Replace("#include_with_pragmas","#include");
     // Test constants follow declarations: the reflected UnityPerMaterial layout remains unchanged.
@@ -309,6 +315,7 @@ function Get-StageProgram([string]$configuration,[hashtable]$pass,[string]$stage
 foreach($shaderName in $Shaders) {
  $shaderFile=if($shaderName -eq 'FairyToon'){'FairyToon.shader'}else{'FairyToon'+$shaderName+'.shader'}
  $shaderPath=Join-Path $ProjectRoot ('Packages/com.nw.fairytoon/Shaders/'+$shaderFile)
+ if(!(Test-Path -LiteralPath $shaderPath)) { $shaderPath=Join-Path (Resolve-Path "$PSScriptRoot/..").Path ('Shaders/'+$shaderFile) }
  $shaderText=Get-Content -LiteralPath $shaderPath -Raw
  $common=([regex]::Matches($shaderText,'(?s)\bHLSLINCLUDE\b(.*?)\bENDHLSL\b') | ForEach-Object { $_.Groups[1].Value }) -join $nl
  $passes=@([regex]::Matches($shaderText,'(?s)\bPass\s*\{(.*?)\bENDHLSL\s*\}') | ForEach-Object {
@@ -328,7 +335,7 @@ foreach($blur in $blurOptions) {
 foreach($model in $Models) {
 foreach($pass in $passes) {
  $passName=$pass.Name
- if($OnlyForward -and $passName -notin @('Forward','GemPre','FurForward','FurSecond')) { continue }
+ if($OnlyForward -and $passName -notin @('Forward','GemPre','PrePass','FurForward','FurSecond')) { continue }
  if($PassNames -and $passName -notin $PassNames) { continue }
  if($model -ne 'Toon' -and $passName -notin @('Forward','SeeThroughHair','FurForward','FurSecond')) { continue }
  # The second blur choice only needs the affected forward program.
@@ -343,7 +350,7 @@ foreach($pass in $passes) {
  $canDissolve=$shaderName -ne 'Gem' -and $passName -notin @('FurForward','FurSecond') -and
   ($passCoverage -ne 'Opaque' -or ($passName -in @('Forward','SeeThroughHair') -and !$NoLayers -and $LayerFeatures -in @('Both','Main')))
  $passDissolveConfigurations=if($canDissolve){$dissolveConfigurations}else{@(@{Name='Runtime';Mode=-1;Shape=0})}
- $canWet=$shaderName -eq 'FairyToon' -and $passName -in @('Forward','SeeThroughHair','Outline')
+ $canWet=$shaderName -in @('FairyToon','TwoPassTransparent') -and $passName -in @('Forward','SeeThroughHair','Outline')
  $passWetness=if($canWet -and $Wetness -eq 'Both'){@($false,$true)}else{@($canWet -and $Wetness -eq 'On')}
  # Outline has no model keyword; its existing Toon representative exercises its material-model guard.
  $canIris=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_EF_IRIS\b'
@@ -411,8 +418,9 @@ foreach($pass in $passes) {
  if($forward -and $activeSurfaceFeatures -in @('All','Backlight')) { $source+='#define _FT_BACKLIGHT 1'+$nl }
  if(!$NoOutline) { $source+='#define _FT_OUTLINE 1'+$nl }
  if($blur -and $forward) { $source+='#define _FT_REFRACTION_BLUR 1'+$nl }
- $vs=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,(Get-StageProgram $source $pass 'Vertex'),$pass.Vertex,'vs_5_0',$uniformOverrides)
- $ps=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,(Get-StageProgram $source $pass 'Fragment'),$pass.Fragment,'ps_5_0',$uniformOverrides)
+ $fairyToonRoot=(Resolve-Path "$PSScriptRoot/..").Path
+ $vs=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,$fairyToonRoot,(Get-StageProgram $source $pass 'Vertex'),$pass.Vertex,'vs_5_0',$uniformOverrides)
+ $ps=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,$fairyToonRoot,(Get-StageProgram $source $pass 'Fragment'),$pass.Fragment,'ps_5_0',$uniformOverrides)
  $stages=@{VS=$vs;PS=$ps}
  # The reflected VS resources prove the keyword reached the vertex stage and depth-zero/fold never sample it.
  $movingIris=$irisEnabled -and $pupilMode -in @('Runtime','Layer')
@@ -429,7 +437,7 @@ foreach($pass in $passes) {
  if($hasWetGlobals -ne $wet) { throw ('Wet globals mismatch in '+$shaderName+'/'+$passName+'/wet='+$wet) }
  if($vs -match '(?m)^//\s+float4\s+_FT_Wet[01];') { throw ('Wet globals leaked into vertex stage in '+$passName) }
  if($pass.Geometry) {
-  $stages.GS=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,(Get-StageProgram $source $pass 'Geometry'),$pass.Geometry,'gs_5_0',$uniformOverrides)
+  $stages.GS=[FairyToonOfflineCompiler]::Compile($ProjectRoot,$PackageCache,$fairyToonRoot,(Get-StageProgram $source $pass 'Geometry'),$pass.Geometry,'gs_5_0',$uniformOverrides)
  }
  # Verify constant cases in the actual forward program, beyond isolated helper probes.
  if($MainTone -eq 'Identity' -and $ps -match '(?m)^//\s+_MainColorAdjustMask\s+texture\b') {

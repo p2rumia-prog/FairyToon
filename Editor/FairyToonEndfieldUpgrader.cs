@@ -15,7 +15,8 @@ namespace NW.FairyToon.Editor
         Enamel = 2,
         OiledLeather = 3,
         MatteSole = 4,
-        PureMetal = 5
+        PureMetal = 5,
+        SheerStocking = 6
     }
 
     /// <summary>
@@ -54,6 +55,10 @@ namespace NW.FairyToon.Editor
             public float Metallic;
             public bool HasGlitter;
             public Color GlitterColor;
+            public bool IsTransparent;
+            public bool HasMatCapUnattenuated;
+            public bool HasBump2ndMap;
+            public float SheerAmount;
 
             public float RimShadeLuma => Luminance(RimShadeColor);
             public float MatCapColorLuma => Luminance(MatCapColor);
@@ -101,6 +106,8 @@ namespace NW.FairyToon.Editor
             public bool ForceEnamel2ndNormalBlend;
             public bool BoostGlitter;
             public float GlitterEnableLighting;
+            public bool PreserveUnmaskedMatCap;
+            public bool PreserveUnmaskedMatCap2nd;
         }
 
         /// <summary>Classifies a lilToon material into a surface archetype from pure source signals.</summary>
@@ -108,6 +115,11 @@ namespace NW.FairyToon.Editor
         {
             string name = s.MaterialName ?? "";
             string folder = s.FolderName ?? "";
+
+            if (s.IsTransparent && (
+                ContainsAny(name, folder, "stocking", "tights", "pantyhose", "hosiery", "nylon", "bodysilk", "body_silk")
+                || s.SheerAmount > 0.0001f))
+                return FairyToonEndfieldSurfaceClass.SheerStocking;
 
             if (s.HasRimShade && s.RimShadeLuma < 0.35f)
                 return FairyToonEndfieldSurfaceClass.DarkRimShadeMesh;
@@ -209,6 +221,8 @@ namespace NW.FairyToon.Editor
                 ForceEnamel2ndNormalBlend = false,
                 BoostGlitter = options.BoostGlitterHDR && s.HasGlitter,
                 GlitterEnableLighting = 0.70f,
+                PreserveUnmaskedMatCap = options.PreserveUnmaskedMatCap && s.HasMatCap,
+                PreserveUnmaskedMatCap2nd = options.PreserveUnmaskedMatCap && s.HasMatCap2nd,
             };
 
             switch (surface)
@@ -268,6 +282,24 @@ namespace NW.FairyToon.Editor
                     r.Clearcoat = 0.0f;
                     r.ShadowDarkness = 0.22f;
                     break;
+
+                case FairyToonEndfieldSurfaceClass.SheerStocking:
+                    r.ClothSmoothness = 0.34f;
+                    r.DefaultReflectivity = 0.55f;
+                    r.EnvContrast = 1.10f;
+                    r.EnvironmentStrength = 0.55f;
+                    r.FabricSheen = 0.18f;
+                    r.Clearcoat = 0.28f;
+                    r.ClearcoatSmoothness = 0.72f;
+                    r.GSAAStrength = 0.35f;
+                    r.ShadowDarkness = 0.24f;
+                    r.AuthorRimAlphaScale = 0.85f;
+                    r.EFRimDepth = 0.0f;
+                    r.EFRimStrength = 0.0f;
+                    r.PreserveOutline = false;
+                    r.PreserveUnmaskedMatCap = s.HasMatCap;
+                    r.PreserveUnmaskedMatCap2nd = s.HasMatCap2nd;
+                    break;
             }
 
             return r;
@@ -279,6 +311,16 @@ namespace NW.FairyToon.Editor
             string folder = string.IsNullOrEmpty(sourcePath)
                 ? ""
                 : Path.GetFileName(Path.GetDirectoryName(sourcePath) ?? "") ?? "";
+
+            string shaderName = source != null && source.shader != null ? source.shader.name ?? "" : "";
+            bool isTransparent = shaderName.IndexOf("Transparent", StringComparison.OrdinalIgnoreCase) >= 0
+                || Mathf.RoundToInt(GetFloat(source, "_TransparentMode", 0f)) == FairyToonMaterialSetup.Transparent
+                || (source != null && source.renderQueue >= 3000);
+            bool hasMatCap = GetFloat(source, "_UseMatCap", 0f) > 0.5f;
+            bool hasMatCap2nd = GetFloat(source, "_UseMatCap2nd", 0f) > 0.5f;
+            bool hasMatCapUnattenuated =
+                (hasMatCap && GetFloat(source, "_MatCapApplyTransparency", 1f) < 0.5f)
+                || (hasMatCap2nd && GetFloat(source, "_MatCap2ndApplyTransparency", 1f) < 0.5f);
 
             return new SourceSignals
             {
@@ -295,12 +337,12 @@ namespace NW.FairyToon.Editor
                 HasRim = GetFloat(source, "_UseRim", 0f) > 0.5f,
                 RimColor = GetColor(source, "_RimColor", Color.white),
                 RimBlur = GetFloat(source, "_RimBlur", 0.65f),
-                HasMatCap = GetFloat(source, "_UseMatCap", 0f) > 0.5f,
+                HasMatCap = hasMatCap,
                 HasMatCapMask = GetTex(source, "_MatCapBlendMask") != null,
                 MatCapBlendMode = Mathf.RoundToInt(GetFloat(source, "_MatCapBlendMode", 0f)),
                 MatCapBlend = GetFloat(source, "_MatCapBlend", 1f),
                 MatCapColor = GetColor(source, "_MatCapColor", Color.white),
-                HasMatCap2nd = GetFloat(source, "_UseMatCap2nd", 0f) > 0.5f,
+                HasMatCap2nd = hasMatCap2nd,
                 HasMatCap2ndMask = GetTex(source, "_MatCap2ndBlendMask") != null,
                 MatCap2ndBlendMode = Mathf.RoundToInt(GetFloat(source, "_MatCap2ndBlendMode", 0f)),
                 MatCap2ndBlend = GetFloat(source, "_MatCap2ndBlend", 1f),
@@ -309,6 +351,10 @@ namespace NW.FairyToon.Editor
                 Metallic = GetFloat(source, "_Metallic", 0f),
                 HasGlitter = GetFloat(source, "_UseGlitter", 0f) > 0.5f,
                 GlitterColor = GetColor(source, "_GlitterColor", Color.white),
+                IsTransparent = isTransparent,
+                HasMatCapUnattenuated = hasMatCapUnattenuated,
+                HasBump2ndMap = GetFloat(source, "_UseBump2ndMap", 0f) > 0.5f && GetTex(source, "_Bump2ndMap") != null,
+                SheerAmount = GetFloat(source, "_SheerAmount", 0f),
             };
         }
 
@@ -453,12 +499,18 @@ namespace NW.FairyToon.Editor
 
         private static void ApplyMatCaps(Material target, SourceSignals signals, UpgradeRecipe recipe)
         {
+            bool keepUnmaskedMatCap = recipe.PreserveUnmaskedMatCap && signals.HasMatCap;
             bool keepBaseEnamel = recipe.SurfaceClass == FairyToonEndfieldSurfaceClass.Enamel
                 && signals.HasMatCap && recipe.EnamelBaseMatCapBlendScale > 0.001f;
             bool keepMetalMatCap = recipe.SurfaceClass != FairyToonEndfieldSurfaceClass.Enamel
                 && signals.HasMatCap && (signals.HasMatCapMask || recipe.SurfaceClass == FairyToonEndfieldSurfaceClass.PureMetal);
 
-            if (keepBaseEnamel)
+            if (keepUnmaskedMatCap)
+            {
+                SetIf(target, "_UseMatCap", 1f);
+                SetIf(target, "_MatCapBlend", signals.MatCapBlend);
+            }
+            else if (keepBaseEnamel)
             {
                 SetIf(target, "_UseMatCap", 1f);
                 SetIf(target, "_MatCapBlend", signals.MatCapBlend * recipe.EnamelBaseMatCapBlendScale);
@@ -482,8 +534,14 @@ namespace NW.FairyToon.Editor
                 SetIf(target, "_UseMatCap", 0f);
             }
 
+            bool keepUnmaskedMatCap2nd = recipe.PreserveUnmaskedMatCap2nd && signals.HasMatCap2nd;
             bool keepMatCap2nd = signals.HasMatCap2nd && signals.HasMatCap2ndMask;
-            if (keepMatCap2nd)
+            if (keepUnmaskedMatCap2nd)
+            {
+                SetIf(target, "_UseMatCap2nd", 1f);
+                SetIf(target, "_MatCap2ndBlend", signals.MatCap2ndBlend);
+            }
+            else if (keepMatCap2nd)
             {
                 SetIf(target, "_UseMatCap2nd", 1f);
                 SetIf(target, "_MatCap2ndBlend", signals.MatCap2ndBlend * recipe.MetalMatCapBlendScale);
