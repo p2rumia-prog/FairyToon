@@ -527,7 +527,8 @@ bool FairyToonUseReflectionCube()
 
 half3 FairyToonReflection(FairyToonSurface s, FairyToonLight l, half3 col)
 {
-    float smoothness = _Smoothness * SAMPLE_TEXTURE2D(_SmoothnessTex, sampler_MainTex, s.uvMain * _SmoothnessTex_ST.xy + _SmoothnessTex_ST.zw).r;
+    float2 smoothBaseUV = _SmoothnessTex_UVMode < 0.5 ? s.uvMain : FairyToonLayerUV(s.layers, _SmoothnessTex_UVMode, false);
+    float smoothness = _Smoothness * SAMPLE_TEXTURE2D(_SmoothnessTex, sampler_MainTex, smoothBaseUV * _SmoothnessTex_ST.xy + _SmoothnessTex_ST.zw).r;
     smoothness = FairyToonReflectionSmoothness(smoothness, s.N, _GSAAStrength);
     float perceptualRoughness = 1.0 - smoothness;
     #if defined(_FT_ANISOTROPY)

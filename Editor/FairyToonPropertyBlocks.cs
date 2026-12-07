@@ -551,6 +551,7 @@ namespace NW.FairyToon.Editor
         new("_SkinLUT", true, PropertyBlock.EndfieldSurface, PropertyBlock.EndfieldHair),
         new("_Smoothness", false, PropertyBlock.Reflection),
         new("_SmoothnessTex", true, PropertyBlock.Reflection),
+        new("_SmoothnessTex_UVMode", false, PropertyBlock.Reflection),
         new("_SpecRamp", true, PropertyBlock.EndfieldHair, PropertyBlock.EndfieldSpecular),
         new("_SpecularBlur", false, PropertyBlock.Reflection),
         new("_SpecularBorder", false, PropertyBlock.Reflection),

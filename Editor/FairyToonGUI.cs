@@ -2334,10 +2334,11 @@ namespace NW.FairyToon.Editor
         private void Reflection()
         {
 
-            if (!SearchAllows("_UseReflection", "_SmoothnessTex", "_Smoothness", "_MetallicGlossMap", "_Metallic", "_Reflectance", "_GSAAStrength", "_ApplySpecular", "_SpecularToon", "_SpecularBorder", "_SpecularBlur", "_SpecularNormalStrength", "_ApplyReflection", "_ReflectionNormalStrength", "_ReflectionCubeTex", "_ReflectionCubeColor", "_ReflectionCubeEnableLighting", "_ReflectionCubeOverride", "_ReflectionColorTex", "_ReflectionColor", "_ReflectionBlendMode", "_ReflectionApplyTransparency", "_SmoothnessTex|Smoothness", "_MetallicGlossMap|Metallic", "_ApplySpecular|Specular", "_SpecularToon|Toon", "_SpecularBorder|Border", "_SpecularBlur|Blur", "_SpecularNormalStrength|Normal Strength", "_ApplyReflection|sApplyReflection", "_ReflectionNormalStrength|Normal Strength", "_ReflectionCubeTex|Cubemap Fallback", "_ReflectionCubeEnableLighting|Cubemap Enable Lighting", "_ReflectionColorTex|Color")) return;
+            if (!SearchAllows("_UseReflection", "_SmoothnessTex", "_SmoothnessTex_UVMode", "_Smoothness", "_MetallicGlossMap", "_Metallic", "_Reflectance", "_GSAAStrength", "_ApplySpecular", "_SpecularToon", "_SpecularBorder", "_SpecularBlur", "_SpecularNormalStrength", "_ApplyReflection", "_ReflectionNormalStrength", "_ReflectionCubeTex", "_ReflectionCubeColor", "_ReflectionCubeEnableLighting", "_ReflectionCubeOverride", "_ReflectionColorTex", "_ReflectionColor", "_ReflectionBlendMode", "_ReflectionApplyTransparency", "_SmoothnessTex|Smoothness", "_MetallicGlossMap|Metallic", "_ApplySpecular|Specular", "_SpecularToon|Toon", "_SpecularBorder|Border", "_SpecularBlur|Blur", "_SpecularNormalStrength|Normal Strength", "_ApplyReflection|sApplyReflection", "_ReflectionNormalStrength|Normal Strength", "_ReflectionCubeTex|Cubemap Fallback", "_ReflectionCubeEnableLighting|Cubemap Enable Lighting", "_ReflectionColorTex|Color")) return;
             if (!BeginSection("Reflection", "sReflection", Prop("_UseReflection"), false, PropertyBlock.Reflection)) return;
             Tex("_SmoothnessTex", "_Smoothness", "Smoothness");
             ScaleOffset("_SmoothnessTex");
+            P("_SmoothnessTex_UVMode", "UV Mode");
             Tex("_MetallicGlossMap", "_Metallic", "Metallic");
             ScaleOffset("_MetallicGlossMap");
             P("_Reflectance");

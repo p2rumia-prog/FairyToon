@@ -340,9 +340,10 @@ Shader "FairyToon"
         [ToggleUI] _BacklightBackfaceMask ("Backface Mask", Int) = 1
 
         // Reflection (off by default)
-        [Toggle(_FT_REFLECTION)] _UseReflection ("Reflection", Int) = 0
+        [ToggleUI] _UseReflection ("Reflection", Int) = 0
         _Smoothness ("Smoothness", Range(0, 1)) = 1
         _SmoothnessTex ("Smoothness", 2D) = "white" {}
+        [Enum(UV0, 0, UV1, 1, UV2, 2, UV3, 3)] _SmoothnessTex_UVMode ("Smoothness UV Mode", Int) = 0
         [Gamma] _Metallic ("Metallic", Range(0, 1)) = 0
         _MetallicGlossMap ("Metallic", 2D) = "white" {}
         [Gamma] _Reflectance ("Reflectance", Range(0, 1)) = 0.04
@@ -587,7 +588,7 @@ Shader "FairyToon"
             #pragma shader_feature_local_fragment _FT_BACKLIGHT
             #pragma shader_feature_local _ _FT_GLITTER _FT_GLITTER_UV
             #pragma shader_feature_local_fragment _FT_SHADOW_RAMP
-            #pragma shader_feature_local_fragment _FT_REFLECTION
+            #pragma shader_feature_local _ _FT_REFLECTION _FT_REFLECTION_UV
             #pragma shader_feature_local_fragment _FT_MATCAP
             #pragma shader_feature_local_fragment _FT_RIM
             #pragma shader_feature_local_fragment _FT_RIMSHADE
@@ -910,7 +911,7 @@ Shader "FairyToon"
             #pragma shader_feature_local_fragment _FT_BACKLIGHT
             #pragma shader_feature_local _ _FT_GLITTER _FT_GLITTER_UV
             #pragma shader_feature_local_fragment _FT_SHADOW_RAMP
-            #pragma shader_feature_local_fragment _FT_REFLECTION
+            #pragma shader_feature_local _ _FT_REFLECTION _FT_REFLECTION_UV
             #pragma shader_feature_local_fragment _FT_MATCAP
             #pragma shader_feature_local_fragment _FT_RIM
             #pragma shader_feature_local_fragment _FT_RIMSHADE

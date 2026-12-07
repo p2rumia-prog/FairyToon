@@ -56,11 +56,12 @@ half4 FairyToonGemPreFragment(FairyToonGemPreVaryings input) : SV_Target
 
 float FairyToonOpticalSmoothness(FairyToonSurface s)
 {
+    float2 smoothBaseUV = _SmoothnessTex_UVMode < 0.5 ? s.uvMain : FairyToonLayerUV(s.layers, _SmoothnessTex_UVMode, false);
     #if defined(FAIRYTOON_REFRACTION)
-        float2 uv = s.uvMain * _SmoothnessTex_ST.xy + _SmoothnessTex_ST.zw;
+        float2 uv = smoothBaseUV * _SmoothnessTex_ST.xy + _SmoothnessTex_ST.zw;
     #else
         // lilToon Gem deliberately samples the main UV without the reflection-map transform.
-        float2 uv = s.uvMain;
+        float2 uv = smoothBaseUV;
     #endif
     return _Smoothness * SAMPLE_TEXTURE2D(_SmoothnessTex, sampler_MainTex, uv).r;
 }

@@ -354,7 +354,10 @@ namespace NW.FairyToon.Editor
             SetKeyword(material, "_FT_GLITTER", glitter && !glitterUV);
             SetKeyword(material, "_FT_GLITTER_UV", glitterUV);
             SetKeyword(material, "_FT_SHADOW_RAMP", On(material, "_UseShadowRamp") && !endfield);
-            SetKeyword(material, "_FT_REFLECTION", On(material, "_UseReflection"));
+            bool reflection = On(material, "_UseReflection");
+            bool reflectionUV = reflection && Get(material, "_SmoothnessTex_UVMode") > 0.5f;
+            SetKeyword(material, "_FT_REFLECTION", reflection && !reflectionUV);
+            SetKeyword(material, "_FT_REFLECTION_UV", reflectionUV);
             // Both custom-normal layers use the existing MatCap variant, independently of _NORMALMAP.
             // Keep authored custom-normal toggles when no texture is assigned: the shader default is flat bump.
             SetKeyword(material, "_FT_MATCAP", On(material, "_UseMatCap") || On(material, "_UseMatCap2nd"));
