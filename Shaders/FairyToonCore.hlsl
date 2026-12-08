@@ -16,7 +16,9 @@ struct FairyToonSurface
 
     half   wet;         // shared soak/rain mask; zero in dry variants
     #if defined(_FT_WET)
-        half wetRain;
+        half   wetRain;
+        half   wetFilm;       // rain-exposed continuous wet sheen coverage
+        float3 wetRainNormal; // crisp 3D droplet/streak dome normal (world)
         float3 wetAlong;      // gravity direction projected onto the surface
         half   wetShine;      // rain streak gloss coverage
     #endif
