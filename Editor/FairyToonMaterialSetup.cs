@@ -333,6 +333,7 @@ namespace NW.FairyToon.Editor
             // The baked frame selects iris islands independently of the shading model or Endfield part.
             SetKeyword(material, "_FT_EF_IRIS", On(material, "_EFIris"));
             SetKeyword(material, "_FT_WET", On(material, "_UseWet"));
+            SetKeyword(material, "_FT_STOCKING_TEAR", On(material, "_UseStockingTear"));
             int part = endfield ? Mathf.RoundToInt(Get(material, "_EFPart")) : PartCloth;
             SetKeyword(material, "_FT_EF_SKIN", part == PartSkin);
             SetKeyword(material, "_FT_EF_FACE", part == PartFace);

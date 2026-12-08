@@ -657,6 +657,9 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
             sheerGlossComp = lerp(1.0, invAlpha, _SheerUnattenuatedGloss);
         }
     #endif
+    #if defined(_FT_STOCKING_TEAR)
+        sheerGlossComp *= lerp(1.0, 0.52, s.tearRunMask);
+    #endif
     half3 specLight = lerp(ambient + topLight, lightColor + topLight, day);
     col += min(max(D * vis - 6e-5, 0.0), 20.0) * F * specWeight * specLight * _EFSpecular * sheerGlossComp;
     #if !defined(_FT_EF_SKIN)

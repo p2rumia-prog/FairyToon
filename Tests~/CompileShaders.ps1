@@ -26,6 +26,8 @@ param(
  [switch]$NoReflection,
  # Wet variants are fragment-only in the main shader colour and outline passes.
  [ValidateSet('Both','Off','On')][string]$Wetness = 'Both',
+ # Stocking tear runs in Forward, TwoPass PrePass, and depth/shadow/motion clip passes.
+ [ValidateSet('Both','Off','On')][string]$StockingTear = 'Both',
  # Iris ray-space normals are independent of the Endfield part selector.
  [ValidateSet('Both','Off','On')][string]$Iris = 'Both',
  # Verify runtime layer, legacy fold and surface-depth specialization in every camera pass.
@@ -352,11 +354,14 @@ foreach($pass in $passes) {
  $passDissolveConfigurations=if($canDissolve){$dissolveConfigurations}else{@(@{Name='Runtime';Mode=-1;Shape=0})}
  $canWet=$shaderName -in @('FairyToon','TwoPassTransparent') -and $passName -in @('Forward','SeeThroughHair','Outline')
  $passWetness=if($canWet -and $Wetness -eq 'Both'){@($false,$true)}else{@($canWet -and $Wetness -eq 'On')}
+ $canStockingTear=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_STOCKING_TEAR\b'
+ $passStockingTear=if($canStockingTear -and $StockingTear -eq 'Both'){@($false,$true)}else{@($canStockingTear -and $StockingTear -eq 'On')}
  # Outline has no model keyword; its existing Toon representative exercises its material-model guard.
  $canIris=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_EF_IRIS\b'
  if($passName -in @('ShadowCaster','CharacterShadow') -and $canIris) { throw ('Light-view pass declares iris shift: '+$passName) }
  $passIris=if($canIris -and $Iris -eq 'Both'){@($false,$true)}else{@($canIris -and $Iris -eq 'On')}
  foreach($wet in $passWetness) {
+ foreach($tearEnabled in $passStockingTear) {
  foreach($irisEnabled in $passIris) {
  $pupilModes=if($IrisMatrix -and $irisEnabled){@('Runtime','Layer','Fold','Surface')}else{@('Runtime')}
  foreach($pupilMode in $pupilModes) {
@@ -394,6 +399,7 @@ foreach($pass in $passes) {
  if(!$emission) { $source+='#undef _FT_EMISSION'+$nl }
  if($NoReflection) { $source+='#undef _FT_REFLECTION'+$nl }
  if($wet) { $source+='#define _FT_WET 1'+$nl }
+ if($tearEnabled) { $source+='#define _FT_STOCKING_TEAR 1'+$nl }
  if($NoShadowRamp) { $source+='#undef _FT_SHADOW_RAMP'+$nl }
  if(!$featureConfiguration.MatCap) { $source+='#undef _FT_MATCAP'+$nl }
  switch($lightingConfiguration.ShadowMode) {
@@ -481,7 +487,7 @@ foreach($pass in $passes) {
  # FXC retains unused VS outputs. Check actual signatures, not assumptions about PS stripping.
  $hull = $passName -eq 'Outline' -or ($passName -eq 'MotionVectors' -and !$NoOutline -and $pass.Pragmas -match '#pragma shader_feature[^\r\n]*\b_FT_OUTLINE\b')
  $coverageLayers = !$forward -and !$hull -and $mainLayers -and $activeCoverage -ne 'Opaque'
- $needsUV = !$hull -and $(if($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')})
+ $needsUV = !$hull -and $(if($tearEnabled){$true}elseif($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')})
  $expectedSemantics = @()
  if($needsUV) { $expectedSemantics += 8,9 }
  if($coverageLayers) {
@@ -512,8 +518,9 @@ foreach($pass in $passes) {
  $bufferStatuses+=$stage+':'+$bufferStatus
  $resources+=Get-StageResources $assembly $stage
  }
- $label=$shaderName+'/'+$activeCoverage+'/'+$model+'/'+$featureConfiguration.Name+'/'+$passName+'/'+$lightingConfiguration.ShadowMode+'/'+$lightingConfiguration.LightingPath+$(if($shaderName -eq 'Refraction'){'/blur='+$blur}else{''})+'/iris='+$irisEnabled+'/pupil='+$pupilMode+'/irisAdjustment='+$IrisAdjustment+'/wet='+$wet+'/dissolve='+$dissolveConfiguration.Name+'/mainTone='+$MainTone
+ $label=$shaderName+'/'+$activeCoverage+'/'+$model+'/'+$featureConfiguration.Name+'/'+$passName+'/'+$lightingConfiguration.ShadowMode+'/'+$lightingConfiguration.LightingPath+$(if($shaderName -eq 'Refraction'){'/blur='+$blur}else{''})+'/iris='+$irisEnabled+'/pupil='+$pupilMode+'/irisAdjustment='+$IrisAdjustment+'/wet='+$wet+'/tear='+$tearEnabled+'/dissolve='+$dissolveConfiguration.Name+'/mainTone='+$MainTone
  Write-Output ($label+': '+(($stages.Keys | Sort-Object) -join '/')+' compiled; material buffer '+($bufferStatuses -join ', ')+'; '+($resources -join '; ')+'; '+$interfaces)
+}
 }
 }
 }

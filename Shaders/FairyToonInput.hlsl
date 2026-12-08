@@ -119,6 +119,27 @@ CBUFFER_START(UnityPerMaterial)
     half   _SheerRimAlpha;
     half   _SheerUnattenuatedGloss;
 
+    // Stocking combat tear (FairyToon; gated by _FT_STOCKING_TEAR, identical buffer across passes)
+    half   _UseStockingTear;
+    half   _StockingTearUVMode;
+    half   _TearCount;
+    float4 _TearSpot0;
+    float4 _TearSpot1;
+    float4 _TearSpot2;
+    float4 _TearSpot3;
+    float4 _TearSpot4;
+    float4 _TearSpot5;
+    float4 _TearSpot6;
+    float4 _TearSpot7;
+    float4 _TearRun0;
+    float4 _TearRun1;
+    float4 _TearRun2;
+    float4 _TearRun3;
+    float4 _TearRun4;
+    float4 _TearRun5;
+    float4 _TearRun6;
+    float4 _TearRun7;
+
     // Normal map
     float4 _BumpMap_ST;
     half   _BumpScale;
@@ -545,6 +566,8 @@ TEXTURE2D(_GlitterColorTex);
 TEXTURE2D(_GlitterShapeTex);
 TEXTURE2D(_AlphaMask);
 TEXTURE2D(_SheerMask);
+TEXTURE2D(_StockingTearAtlasTex);
+TEXTURE2D(_StockingTearNoiseTex);
 TEXTURE2D(_DissolveMask);
 TEXTURE2D(_DissolveNoiseMask);
 TEXTURE2D(_Main2ndTex); SAMPLER(sampler_Main2ndTex);
@@ -611,7 +634,8 @@ SAMPLER(sampler_ft_linear_clamp);
 
 #if (defined(FAIRYTOON_PASS_FORWARD) && \
      (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV) || defined(_FT_REFLECTION_UV))) || \
-    defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV))
+    defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV)) || \
+    (defined(_FT_STOCKING_TEAR) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE)))
     #define FT_LAYER_EXTRA_UVS
     #define FT_LAYER_ATTRIBUTES \
         float2 uv1 : TEXCOORD1; \

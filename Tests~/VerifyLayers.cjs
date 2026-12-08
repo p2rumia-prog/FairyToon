@@ -129,7 +129,7 @@ for (const [variant] of specialVariants) test(variant + ' exposes the parity-fix
     const renderDefaults = new Set(['_TransparentMode', '_Cull', '_ZWrite', '_SrcBlend', '_DstBlend',
         '_SrcBlendAlpha', '_DstBlendAlpha', '_AlphaToMask']);
     for (const [name, value] of current) {
-        if (/^_(?:UseWet|Wet)/.test(name)) continue; // First wetness pass is main-shader only.
+        if (/^_(?:UseWet|Wet|UseStockingTear|StockingTear|Tear)/.test(name)) continue; // First wetness & stocking-tear passes are main/TwoPass-only.
         assert.ok(actual.has(name), variant + ' missing ' + name);
         assert.equal(actual.get(name).type, value.type, name + ' type');
         if (!renderDefaults.has(name)) assert.equal(actual.get(name).value, value.value, name + ' default');
@@ -4051,4 +4051,21 @@ test('3D Iris new lab defaults converge within 0.001 iris unit and report the pu
         count++;
     }
     t.diagnostic(`new lab defaults pupil fixed-point residual: max=${maxResidual.toPrecision(9)} iris units over ${count} cases (${worst}); measured after the intentional travel clamp`);
+});
+
+test('stocking tear clips before sheer/wet in Forward and identically in TwoPass PrePass', () => {
+    const passes = read('Shaders/FairyToonPasses.hlsl');
+    const tear = read('Shaders/FairyToonStockingTear.hlsl');
+    const twoPass = read('Shaders/FairyToonTwoPassTransparent.shader');
+    const forwardSurface = hlslBody(passes, 'FairyToonForwardSurface');
+    const preFrag = hlslBody(passes, 'FairyToonTwoPassPreFragment');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') >= 0, 'Forward evaluates stocking tear');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') < forwardSurface.indexOf('if (_SheerAmount > 0.0)'), 'Tear clips before Sheer Fresnel');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') < forwardSurface.indexOf('FairyToonApplyWet('), 'Tear clips before Wetness');
+    assert.ok(preFrag.includes('FairyToonStockingTearClipOnly('), 'TwoPass PrePass clips tear holes before writing depth');
+    assert.match(twoPass, /Name "PrePass"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
+    assert.match(twoPass, /Name "Forward"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
+    assert.match(shader, /Name "Forward"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
+    assert.match(tear, /UNITY_BRANCH if \(_TearCount < 0\.5\)/, 'Early-out when pristine');
+    assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_TEAR", On\(material, "_UseStockingTear"\)\);/);
 });

@@ -4,6 +4,9 @@
 
 #include "FairyToonInput.hlsl"
 #include "FairyToonNormals.hlsl"
+#if defined(_FT_STOCKING_TEAR)
+    #include "FairyToonStockingTear.hlsl"
+#endif
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Outline hull (shared by the Outline and MotionVectors passes)
@@ -448,6 +451,47 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
     // torn holes) strictly discarded with zero depth write, zero grazing-angle resurrection, and zero AA dark fringe.
     // Special optical/strand shaders (Refraction, Gem, Fur) compose coverage internally and never apply sheer clip/tint.
     #if !defined(FAIRYTOON_REFRACTION) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_INCLUDED)
+    #if defined(_FT_STOCKING_TEAR)
+        float3 tearNormalDeltaWS;
+        FairyToonStockingTearResult tear = FairyToonEvaluateStockingTear(s.layers, s.positionWS, tearNormalDeltaWS);
+        s.tearRunMask = tear.runMask;
+        if (tear.active > 0.5)
+        {
+            if (dot(tearNormalDeltaWS, tearNormalDeltaWS) > 1e-6)
+                s.N = SafeNormalize(s.N + tearNormalDeltaWS * 0.65);
+
+            // Color-adaptive elastic recoil gather derived purely from tinted s.albedo:
+            // dark stockings gather into soft plush charcoal; 20D white stockings gather into creamy pearl-ivory (zero black outline!).
+            half baseLuma = Luminance(s.albedo);
+            half lightFabric = smoothstep(0.16, 0.52, baseLuma);
+            if (tear.bunchMask > 0.001)
+            {
+                // High-contrast CYCR dark velvet silk on rolled lips & sweeping crescent ribbons (+15-20% head-on richness);
+                // bright/white dyed stockings stay pure crisp pearl-ivory with zero dirty black tint.
+                half3 darkGather = s.albedo * lerp(0.64, 0.20, tear.bunchMask);
+                half3 lightGather = s.albedo * lerp(1.00, 0.92, tear.bunchMask) + half3(0.014, 0.011, 0.006) * tear.bunchMask;
+                s.albedo = lerp(s.albedo, lerp(darkGather, lightGather, lightFabric), saturate(tear.bunchMask * 1.30));
+            }
+            // Crisp bunched doubled-stitch vertical border cords & taut horizontal weft threads inside vertical runs!
+            if (tear.runBorder > 0.001)
+            {
+                half3 darkRunThread = s.albedo * lerp(0.82, 0.40, tear.runBorder);
+                half3 lightRunThread = s.albedo * lerp(1.00, 0.94, tear.runBorder) + half3(0.010, 0.008, 0.004) * tear.runBorder;
+                s.albedo = lerp(s.albedo, lerp(darkRunThread, lightRunThread, lightFabric), tear.runBorder * 0.85);
+            }
+            // Soft strictly-directional cloth contact AO grounding rolled lips & bridge undersides onto skin.
+            s.albedo *= lerp(1.0, tear.contactAO, lerp(0.74, 0.34, lightFabric));
+            // Delicate pearlescent micro-sheen on horizontal weft rungs inside dropped-stitch silk ladders.
+            if (tear.weftGlint > 0.001)
+            {
+                half3 rungLift = lerp(half3(0.065, 0.055, 0.058), half3(0.035, 0.034, 0.032), lightFabric);
+                s.albedo += rungLift * tear.weftGlint;
+            }
+        }
+    #endif
+    #if defined(_SURFACE_TYPE_TRANSPARENT)
+        half baseAlpha = s.alpha;
+    #endif
     if (_SheerAmount > 0.0)
     {
         #if defined(_SURFACE_TYPE_TRANSPARENT)
@@ -458,6 +502,15 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
             clip(s.alpha - sheerCutout);
         #endif
         half sheerMask = SAMPLE_TEXTURE2D(_SheerMask, sampler_MainTex, s.uvMain * _SheerMask_ST.xy + _SheerMask_ST.zw).r;
+        #if defined(_FT_STOCKING_TEAR)
+            // Rolled recoil lips & CYCR sweeping crescent silk ribbons are dense bunched nylon:
+            // strongly suppress head-on _SheerColor skin washout so dark charcoal & ivory silk ribbons read razor-crisp!
+            if (tear.bunchMask > 0.001)
+                sheerMask *= (1.0 - saturate(tear.bunchMask * 1.38));
+            // Also tighten sheer bleed on bunched doubled-stitch vertical ladder borders & taut horizontal weft rungs!
+            if (tear.runBorder > 0.001)
+                sheerMask *= (1.0 - saturate(tear.runBorder * 0.65));
+        #endif
         float3 sheerOrigN = s.origN;
         #if defined(_FT_ENDFIELD)
             sheerOrigN = s.facing < 0.0 ? -sheerOrigN : sheerOrigN;
@@ -471,7 +524,6 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
         half through = sheerCurve * _SheerAmount * sheerMask;
         s.albedo = lerp(s.albedo, _SheerColor.rgb, through);
         #if defined(_SURFACE_TYPE_TRANSPARENT)
-            half baseAlpha = s.alpha;
             // Only boost grazing rim opacity on solid/high-coverage fabric (baseAlpha > 0.50); keep soft AA cutout
             // transitions (baseAlpha <= 0.50) strictly <= baseAlpha so feathered borders never form opaque black rings.
             half rimAlpha = _SheerRimAlpha > 0.0
@@ -479,8 +531,35 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
                 : baseAlpha;
             half targetAlpha = lerp(rimAlpha, baseAlpha * _SheerAlpha, sheerCurve);
             s.alpha = lerp(baseAlpha, targetAlpha, sheerMask);
+            #if defined(_FT_STOCKING_TEAR)
+                if (tear.active > 0.5)
+                {
+                    if (tear.runMask > 0.001)
+                        s.alpha *= lerp(1.0, tear.runCovMult, tear.runMask);
+                    if (tear.runBorder > 0.001)
+                        s.alpha = max(s.alpha, min(0.86 * baseAlpha, s.alpha + 0.36 * baseAlpha * tear.runBorder));
+                    if (tear.bunchMask > 0.001)
+                        s.alpha = lerp(s.alpha, max(s.alpha, min(0.97 * baseAlpha, s.alpha + 0.56 * baseAlpha)), saturate(tear.bunchMask * 1.25));
+                    // Natural smooth yarn coverage (zero artificial box border around stretched silk bridges!).
+                    s.alpha *= tear.yarnCov;
+                }
+            #endif
         #endif
     }
+    #if defined(_FT_STOCKING_TEAR) && defined(_SURFACE_TYPE_TRANSPARENT)
+    else if (tear.active > 0.5)
+    {
+        if (_AlphaMaskMode > 0.5)
+            clip(baseAlpha - max(_Cutoff, 0.001));
+        if (tear.runMask > 0.001)
+            s.alpha *= lerp(1.0, tear.runCovMult, tear.runMask);
+        if (tear.runBorder > 0.001)
+            s.alpha = max(s.alpha, min(0.86 * baseAlpha, s.alpha + 0.36 * baseAlpha * tear.runBorder));
+        if (tear.bunchMask > 0.001)
+            s.alpha = lerp(s.alpha, max(s.alpha, min(0.97 * baseAlpha, s.alpha + 0.56 * baseAlpha)), saturate(tear.bunchMask * 1.25));
+        s.alpha *= tear.yarnCov;
+    }
+    #endif
     #endif
     #if defined(_FT_WET)
         FairyToonApplyWet(s, input.uv0);
@@ -658,6 +737,9 @@ struct FairyToonDepthVaryings
 
 void FairyToonDepthClip(FairyToonLayerContext layers)
 {
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
     #if defined(_ALPHATEST_ON) || defined(_SURFACE_TYPE_TRANSPARENT)
         clip(FairyToonLayeredBase(layers).a - max(_Cutoff, 0.001));
     #endif
@@ -748,7 +830,11 @@ half4 FairyToonTwoPassPreFragment(FairyToonDepthVaryings input, FRONT_FACE_TYPE 
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-    clip(FairyToonLayeredBase(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0))).a - max(_PreCutoff, 0.001));
+    FairyToonLayerContext layers = FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0));
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
+    clip(FairyToonLayeredBase(layers).a - max(_PreCutoff, 0.001));
     return 0;
 }
 #endif

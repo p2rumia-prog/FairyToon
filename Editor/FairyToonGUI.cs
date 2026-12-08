@@ -2287,6 +2287,17 @@ namespace NW.FairyToon.Editor
                 if (Prop("_SheerMask") != null) { P("_SheerMask"); ScaleOffset("_SheerMask"); }
                 if (Prop("_SheerNormalStrength") != null) P("_SheerNormalStrength");
                 if (Prop("_SheerUnattenuatedGloss") != null) P("_SheerUnattenuatedGloss");
+                var tearProp = Prop("_UseStockingTear");
+                if (tearProp != null)
+                {
+                    P("_UseStockingTear");
+                    if (Number(tearProp) > 0.5f || tearProp.hasMixedValue)
+                    {
+                        if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
+                        if (Prop("_StockingTearAtlasTex") != null) P("_StockingTearAtlasTex");
+                        if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
+                    }
+                }
             }
             EndSection();
         }

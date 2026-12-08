@@ -590,6 +590,7 @@ namespace NW.FairyToon.Editor
             Add("p:_BacklightBackfaceMask", "Backface Mask", "裏面で無効化", "背面蒙版");
             Add("p:_UseReflection", "Reflection", "反射", "反射");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
+            Add("p:_SmoothnessTex_UVMode", "Smoothness UV Mode", "滑らかさ UV モード", "平滑度 UV 通道");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_Metallic", "Metallic", "金属度", "金属度");
             Add("p:_MetallicGlossMap", "Metallic", "金属度", "金属度");
@@ -1132,8 +1133,13 @@ namespace NW.FairyToon.Editor
             Add("p:_SheerPower", "Sheer Edge Falloff", "シアーの端の減衰", "薄纱边缘衰减");
             Add("p:_SheerRimAlpha", "Sheer Rim Alpha", "シアーの輪郭アルファ", "薄纱轮廓 Alpha");
             Add("p:_SheerUnattenuatedGloss", "Sheer Gloss Compensation", "シアーの光沢補正", "薄纱光泽防衰减");
+            Add("p:_StockingTearAtlasTex", "Tear Physics Atlas (2x2 RGBA)", "破れ物理アトラス（2×2 RGBA）", "撕裂物理图集（2×2 RGBA）");
+            Add("p:_StockingTearNoiseTex", "Tear Ladder Weave (R rib, G weft, B height, A reach)", "伝線・横糸ウィーブ（R 縦リブ、G 横糸、B 高さ、A 伝線長）", "抽丝横纬织纹（R 竖肋、G 横纬、B 高度、A 抽丝长度）");
+            Add("p:_StockingTearUVMode", "Tear UV Mode", "破れ UV モード", "撕裂 UV 通道");
+            Add("p:_UseStockingTear", "Stocking Tear", "ストッキング破れ", "丝袜战斗撕裂");
             Add("p:_SkinLUT", "Skin Shadow LUT (32 slices of 32 x 32)", "肌の影 LUT（32×32 が 32 枚）", "皮肤阴影 LUT（32 张 32×32）");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
+            Add("p:_SmoothnessTex_UVMode", "Smoothness UV Mode", "滑らかさ UV モード", "平滑度 UV 通道");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_SpecRamp", "Specular Ramp", "スペキュラランプ", "高光渐变");
             Add("p:_SpecularBlur", "Specular Blur", "スペキュラのぼかし", "高光模糊");

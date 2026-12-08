@@ -13,6 +13,9 @@ struct FairyToonSurface
     half3  emissionAlbedo; // layered albedo before Rim Shade, also used by post-lighting tints
     half3  rimShade;
     half   alpha;
+    #if defined(_FT_STOCKING_TEAR)
+        half   tearRunMask; // 0..1 vertical nylon run coverage (attenuates MatCap / specular tension)
+    #endif
 
     half   wet;         // shared soak/rain mask; zero in dry variants
     #if defined(_FT_WET)
@@ -451,17 +454,21 @@ half3 FairyToonMatCapLayer(FairyToonSurface s, FairyToonLight l, half3 col, TEXT
 
 half3 FairyToonMatCap(FairyToonSurface s, FairyToonLight l, half3 col)
 {
+    half tearGloss = 1.0;
+    #if defined(_FT_STOCKING_TEAR)
+        tearGloss = lerp(1.0, 0.50, s.tearRunMask);
+    #endif
     if (_UseMatCap > 0.5)
     {
         col = FairyToonMatCapLayer(s, l, col, TEXTURE2D_ARGS(_MatCapTex, sampler_ft_linear_repeat), _MatCapBlendMask,
-            _MatCapColor, _MatCapTex_ST, _MatCapBlendMask_ST, _MatCapBlend, _MatCapBlendMode, _MatCapEnableLighting, _MatCapShadowMask,
+            _MatCapColor, _MatCapTex_ST, _MatCapBlendMask_ST, _MatCapBlend * tearGloss, _MatCapBlendMode, _MatCapEnableLighting, _MatCapShadowMask,
             _MatCapBackfaceMask, _MatCapLod, _MatCapMainStrength, _MatCapZRotCancel,
             _MatCapPerspective, _MatCapApplyTransparency, FairyToonMatCapNormal(s, false));
     }
     if (_UseMatCap2nd > 0.5)
     {
         col = FairyToonMatCapLayer(s, l, col, TEXTURE2D_ARGS(_MatCap2ndTex, sampler_ft_linear_repeat), _MatCap2ndBlendMask,
-            _MatCap2ndColor, _MatCap2ndTex_ST, _MatCap2ndBlendMask_ST, _MatCap2ndBlend, _MatCap2ndBlendMode, _MatCap2ndEnableLighting,
+            _MatCap2ndColor, _MatCap2ndTex_ST, _MatCap2ndBlendMask_ST, _MatCap2ndBlend * tearGloss, _MatCap2ndBlendMode, _MatCap2ndEnableLighting,
             _MatCap2ndShadowMask, _MatCap2ndBackfaceMask, _MatCap2ndLod, _MatCap2ndMainStrength,
             _MatCap2ndZRotCancel, _MatCap2ndPerspective, _MatCap2ndApplyTransparency, FairyToonMatCapNormal(s, true));
     }
@@ -540,6 +547,9 @@ half3 FairyToonReflection(FairyToonSurface s, FairyToonLight l, half3 col)
     col -= metallic * col;
     half3 specular = lerp(_Reflectance, s.emissionAlbedo, metallic);
     half4 reflectionColor = _ReflectionColor * SAMPLE_TEXTURE2D(_ReflectionColorTex, sampler_MainTex, s.uvMain * _ReflectionColorTex_ST.xy + _ReflectionColorTex_ST.zw);
+    #if defined(_FT_STOCKING_TEAR)
+        reflectionColor.a *= lerp(1.0, 0.50, s.tearRunMask);
+    #endif
 
     if (_ApplySpecular > 0.5)
     {

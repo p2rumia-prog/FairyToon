@@ -285,6 +285,29 @@ Shader "FairyToon"
         _SheerRimAlpha ("Sheer Rim Alpha", Range(0, 1)) = 0
         _SheerUnattenuatedGloss ("Sheer Gloss Compensation", Range(0, 1)) = 0
 
+        // Stocking combat tear (FairyToon; pure MPB runtime tear cutouts, curled rims, and vertical runs)
+        [Toggle(_FT_STOCKING_TEAR)] _UseStockingTear ("Stocking Tear", Int) = 0
+        [Enum(UV0, 0, UV1, 1)] _StockingTearUVMode ("Tear UV Mode", Int) = 0
+        [NoScaleOffset] _StockingTearAtlasTex ("Tear Physics Atlas (2x2 RGBA)", 2D) = "white" {}
+        [NoScaleOffset] _StockingTearNoiseTex ("Tear Ladder Weave (R rib, G weft, B height, A reach)", 2D) = "gray" {}
+        [HideInInspector] _TearCount ("Tear Count", Float) = 0
+        [HideInInspector] _TearSpot0 ("Tear Spot 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot1 ("Tear Spot 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot2 ("Tear Spot 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot3 ("Tear Spot 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot4 ("Tear Spot 4", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot5 ("Tear Spot 5", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot6 ("Tear Spot 6", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot7 ("Tear Spot 7", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun0 ("Tear Run 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun1 ("Tear Run 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun2 ("Tear Run 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun3 ("Tear Run 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun4 ("Tear Run 4", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun5 ("Tear Run 5", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun6 ("Tear Run 6", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun7 ("Tear Run 7", Vector) = (0, 0, 0, 0)
+
         // Normal Map
         [Toggle(_NORMALMAP)] _UseBumpMap ("Normal Map", Int) = 0
         [Normal] _BumpMap ("Normal Map", 2D) = "bump" {}
@@ -586,6 +609,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _FT_EMISSION
             #pragma shader_feature_local_fragment _FT_ENDFIELD
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma shader_feature_local_fragment _ _FT_EF_SKIN _FT_EF_FACE _FT_EF_HAIR _FT_EF_EYE
             #pragma shader_feature_local _ _FT_EF_IRIS
 
@@ -663,6 +687,7 @@ Shader "FairyToon"
             #pragma vertex FairyToonShadowVertex
             #pragma fragment FairyToonShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
 
@@ -686,6 +711,7 @@ Shader "FairyToon"
             #pragma vertex FairyToonCharShadowVertex
             #pragma fragment FairyToonCharShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_CHARSHADOW
@@ -710,6 +736,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_DEPTH
@@ -731,6 +758,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_DEPTH
@@ -751,6 +779,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthNormalsFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _ _FT_NORMAL2ND _FT_NORMAL2ND_UV
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
@@ -777,6 +806,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonMotionFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma shader_feature_local _FT_OUTLINE
             #pragma multi_compile_instancing
 
@@ -909,6 +939,7 @@ Shader "FairyToon"
             #pragma shader_feature_local _FT_EMISSION
             #pragma shader_feature_local_fragment _FT_ENDFIELD
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
             #pragma shader_feature_local_fragment _ _FT_EF_SKIN _FT_EF_FACE _FT_EF_HAIR _FT_EF_EYE
             #pragma shader_feature_local _ _FT_EF_IRIS
 
