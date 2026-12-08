@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace NW.FairyToon
 {
-    /// <summary>Root-relative soak memory and rain for one FairyToon character. Polls water; no game-code dependencies.</summary>
+    /// <summary>Root-relative soak memory and flipbook rain for one FairyToon character. Polls water; no game-code dependencies.</summary>
     /// <remarks>Uses shader globals: only one enabled wet character may write them at a time.</remarks>
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -27,42 +27,34 @@ namespace NW.FairyToon
         [Tooltip("Opt in to wetness simulation while editing. Off keeps serialized scene state unchanged.")]
         public bool simulateInEditMode;
 
+        [Header("Rain Streaks (Flipbook)")]
+        [Tooltip("8x8 grayscale rain-streak flipbook mask.")]
+        public Texture2D rainMask;
+        [Tooltip("8x8 tangent-space rain-streak normal flipbook aligned with rainMask.")]
+        public Texture2D rainNormal;
+        [Min(0.01f)] public float rainTileMetres = 0.33f;
+        [Min(0f)] public float rainFps = 20f;
+        [Range(0f, 1f)] public float rainDarken = 0.5f;
+        [Range(0f, 1f)] public float rainWaterLevel = 0.062f;
+        [Min(0f)] public float rainNormalStrength = 5f;
+        [Range(0f, 1f)] public float rainNormalOpacity = 0.283f;
+        [Range(0f, 1f)] public float rainGloss = 1f;
+
         [SerializeField] private float soakHeight;
         [SerializeField] private float wetness;
         [SerializeField] private float rainWetness;
         [SerializeField] private float timeSinceLeft;
 
-        [Tooltip("Animator whose humanoid limb bones carry the water trails. Empty: the first Animator on or under this object.")]
-        public Animator trailAnimator;
-
         private static readonly int Wet0Id = Shader.PropertyToID("_FT_Wet0");
         private static readonly int Wet1Id = Shader.PropertyToID("_FT_Wet1");
-        private static readonly int BoneStartId = Shader.PropertyToID("_FT_WetBoneStart");
-        private static readonly int BoneEndId = Shader.PropertyToID("_FT_WetBoneEnd");
-        private static readonly int BoneSideId = Shader.PropertyToID("_FT_WetBoneSide");
+        private static readonly int WetRainMaskId = Shader.PropertyToID("_FT_WetRainMask");
+        private static readonly int WetRainNormalId = Shader.PropertyToID("_FT_WetRainNormal");
+        private static readonly int WetRain0Id = Shader.PropertyToID("_FT_WetRain0");
+        private static readonly int WetRain1Id = Shader.PropertyToID("_FT_WetRain1");
+        private static readonly int WetRootPosId = Shader.PropertyToID("_FT_WetRootPos");
+        private static readonly int WetRootRightId = Shader.PropertyToID("_FT_WetRootRight");
+        private static readonly int WetRootForwardId = Shader.PropertyToID("_FT_WetRootForward");
 
-        // Trail bones: water runs from the first joint towards the second, in that bone's own frame, so the trails
-        // stay on the limb when it moves. w of the start is the limb radius used to lay trails around it.
-        public const int MaxTrailBones = 10;
-        private static readonly (HumanBodyBones from, HumanBodyBones to, float radius)[] TrailBones =
-        {
-            (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, 0.075f),
-            (HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0.05f),
-            (HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, 0.075f),
-            (HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, 0.05f),
-            (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, 0.04f),
-            (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, 0.032f),
-            (HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, 0.04f),
-            (HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 0.032f),
-            (HumanBodyBones.Neck, HumanBodyBones.Hips, 0.13f),
-            (HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, 0.0f), // placeholder slot, unused (radius 0)
-        };
-        private readonly Vector4[] boneStart = new Vector4[MaxTrailBones];
-        private readonly Vector4[] boneEnd = new Vector4[MaxTrailBones];
-        private readonly Vector4[] boneSide = new Vector4[MaxTrailBones];
-        private readonly Transform[] boneFrom = new Transform[MaxTrailBones];
-        private readonly Transform[] boneTo = new Transform[MaxTrailBones];
-        private Animator resolvedAnimator;
         private bool hasOverride;
         private float overrideY;
         private bool drying;
@@ -162,82 +154,28 @@ namespace NW.FairyToon
         {
             ResolveSurface();
             Shader.SetGlobalVector(Wet0Id, new Vector4(transform.position.y + soakHeight, wetness, WaterSurfaceY, timeSinceLeft));
-            int bones = PushBones();
-            Shader.SetGlobalVector(Wet1Id, new Vector4(rainWetness, Mathf.Max(0.001f, edgeWidth), bones, 0f));
-        }
+            Shader.SetGlobalVector(Wet1Id, new Vector4(rainWetness, Mathf.Max(0.001f, edgeWidth), 0f, 0f));
 
-        // Resolves the humanoid limb bones (again after an outfit merge replaces them) and publishes their segments.
-        private int PushBones()
-        {
-            Animator animator = trailAnimator;
-            if (animator == null) animator = GetComponentInChildren<Animator>();
-            if (animator != resolvedAnimator || NeedsRebind())
-            {
-                resolvedAnimator = animator;
-                bool human = animator != null && animator.isHuman && animator.avatar != null;
-                for (int i = 0; i < MaxTrailBones; i++)
-                {
-                    bool used = human && TrailBones[i].radius > 0f;
-                    boneFrom[i] = used ? animator.GetBoneTransform(TrailBones[i].from) : null;
-                    boneTo[i] = used ? animator.GetBoneTransform(TrailBones[i].to) : null;
-                }
-            }
-            int count = 0;
-            // Limb chains (thigh -> shin, upper arm -> forearm) are one continuous strip for the water: the lower bone's
-            // distance along the limb continues from the upper bone's length, and its zero angle is the upper bone's side
-            // vector carried across the joint bend (parallel transport), so trails run on over the knee / elbow.
-            bool previousValid = false;
-            Vector3 previousAxis = Vector3.zero, previousSide = Vector3.zero;
-            float previousLength = 0f, previousRadius = 0f, previousChain = 0f;
-            for (int i = 0; i < MaxTrailBones; i++)
-            {
-                Transform from = boneFrom[i], to = boneTo[i];
-                bool lowerOfChain = i < 8 && (i & 1) == 1; // TrailBones pairs: 0-1, 2-3, 4-5, 6-7
-                if (from == null || to == null) { previousValid = false; continue; }
-                Vector3 a = from.position, b = to.position;
-                Vector3 axis = b - a;
-                if (axis.sqrMagnitude < 1e-6f) { previousValid = false; continue; }
-                float length = axis.magnitude;
-                axis /= length;
-                Vector3 side;
-                float offset = 0f, radius = TrailBones[i].radius, chain = i;
-                if (lowerOfChain && previousValid)
-                {
-                    side = Quaternion.FromToRotation(previousAxis, axis) * previousSide;
-                    offset = previousLength;
-                    radius = previousRadius; // same column layout around the limb on both sides of the joint
-                    chain = previousChain;   // same trail seeds
-                }
-                else
-                {
-                    // A side direction fixed in the bone's own frame: the bone axis most perpendicular to the segment.
-                    side = from.right;
-                    if (Mathf.Abs(Vector3.Dot(side, axis)) > 0.7f) side = from.forward;
-                }
-                side = Vector3.ProjectOnPlane(side, axis).normalized;
-                boneStart[count] = new Vector4(a.x, a.y, a.z, radius);
-                boneEnd[count] = new Vector4(b.x, b.y, b.z, offset);
-                boneSide[count] = new Vector4(side.x, side.y, side.z, chain);
-                count++;
-                previousValid = !lowerOfChain;
-                previousAxis = axis;
-                previousSide = side;
-                previousLength = length;
-                previousRadius = radius;
-                previousChain = chain;
-            }
-            for (int i = count; i < MaxTrailBones; i++) boneStart[i] = boneEnd[i] = boneSide[i] = Vector4.zero;
-            Shader.SetGlobalVectorArray(BoneStartId, boneStart);
-            Shader.SetGlobalVectorArray(BoneEndId, boneEnd);
-            Shader.SetGlobalVectorArray(BoneSideId, boneSide);
-            return count;
-        }
+            bool bound = rainMask != null && rainNormal != null;
+            Shader.SetGlobalTexture(WetRainMaskId, rainMask);
+            Shader.SetGlobalTexture(WetRainNormalId, rainNormal);
+            Shader.SetGlobalVector(WetRain0Id, new Vector4(
+                Mathf.Max(0.01f, Finite(rainTileMetres)),
+                Mathf.Max(0f, Finite(rainFps)),
+                Mathf.Clamp01(Finite(rainDarken)),
+                Mathf.Clamp01(Finite(rainWaterLevel))));
+            Shader.SetGlobalVector(WetRain1Id, new Vector4(
+                Mathf.Max(0f, Finite(rainNormalStrength)),
+                Mathf.Clamp01(Finite(rainNormalOpacity)),
+                Mathf.Clamp01(Finite(rainGloss)),
+                bound ? 1f : 0f));
 
-        private bool NeedsRebind()
-        {
-            for (int i = 0; i < MaxTrailBones; i++)
-                if (TrailBones[i].radius > 0f && (boneFrom[i] == null || boneTo[i] == null)) return true;
-            return false;
+            Vector3 p = transform.position;
+            Vector3 r = transform.right;
+            Vector3 f = transform.forward;
+            Shader.SetGlobalVector(WetRootPosId, new Vector4(p.x, p.y, p.z, 0f));
+            Shader.SetGlobalVector(WetRootRightId, new Vector4(r.x, r.y, r.z, 0f));
+            Shader.SetGlobalVector(WetRootForwardId, new Vector4(f.x, f.y, f.z, 0f));
         }
 
         private void LateUpdate() => Push();
@@ -246,6 +184,13 @@ namespace NW.FairyToon
         {
             Shader.SetGlobalVector(Wet0Id, Vector4.zero);
             Shader.SetGlobalVector(Wet1Id, Vector4.zero);
+            Shader.SetGlobalTexture(WetRainMaskId, null);
+            Shader.SetGlobalTexture(WetRainNormalId, null);
+            Shader.SetGlobalVector(WetRain0Id, Vector4.zero);
+            Shader.SetGlobalVector(WetRain1Id, Vector4.zero);
+            Shader.SetGlobalVector(WetRootPosId, Vector4.zero);
+            Shader.SetGlobalVector(WetRootRightId, Vector4.zero);
+            Shader.SetGlobalVector(WetRootForwardId, Vector4.zero);
         }
     }
 }

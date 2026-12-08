@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- **Breaking (Wetness):** Replaced FairyToon's procedural limb-bone trails and droplets (`_WetStreakAmount/Scale/Darken/Bump/Flow/Axis`, `_WetDropAmount/Scale`, `_WetGlintAmount`, and `FairyToonWetness.trailAnimator` / `_FT_WetBone*` globals) with animated 8x8 flipbook rain streaks projected biplanarly in the character root frame (`_FT_WetRainMask`, `_FT_WetRainNormal`, `_FT_WetRain0/1`, `_FT_WetRootPos/Right/Forward`, and per-material `_WetRainAmount`). Technique reference: Unity樱花兔 RainDecal tutorial; textures are supplied by the consumer via `FairyToonWetness`.
+- Retained step-1 soak/water-volume darkening (`FairyToonApplyWet`, `FairyToonWaterVolume`) and dry haze loss (`_WetHaze`), plus anisotropic GGX film glint and probe reflection (`_WetFilm`, `_WetSmoothness`, `_WetFilmStretch`, `_WetSpecular`).
+
 ## 0.4.0
 
 - Sheer denier and two-pass transparent stocking foundation (all new controls default to 0.3.0 output, leaving existing materials unchanged):

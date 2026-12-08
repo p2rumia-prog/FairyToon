@@ -2762,22 +2762,18 @@ const wetProperties = {
     _WetSaturation: ['Range(0.5,2)', '1.1'], _WetSmoothness: ['Range(0,1)', '0.85'],
     _WetSpecular: ['Range(0,2)', '0.5'], _WetEdgeDarken: ['Range(0,1)', '0.15'],
     _WetEdgeNoise: ['Range(0,0.1)', '0.02'],
-    _WetStreakAmount: ['Range(0,1)', '0.55'], _WetStreakScale: ['Float', '0.006'],
-    _WetStreakDarken: ['Range(0,1)', '0.45'], _WetStreakBump: ['Range(0,1)', '0.15'],
-    _WetStreakFlow: ['Range(0,0.2)', '0.03'], _WetStreakAxis: ['Float', '0'],
+    _WetRainAmount: ['Range(0,1)', '1'],
     _WetFilm: ['Range(0,2)', '0.7'], _WetFilmStretch: ['Range(0,1)', '0.85'],
-    _WetDropAmount: ['Range(0,1)', '0.04'], _WetDropScale: ['Float', '0.025'],
 };
 const wetDetailProperties = [
-    '_WetStreakAmount', '_WetStreakScale', '_WetStreakDarken', '_WetStreakBump', '_WetStreakFlow',
-    '_WetStreakAxis', '_WetFilm', '_WetFilmStretch', '_WetDropAmount', '_WetDropScale',
+    '_WetRainAmount', '_WetFilm', '_WetFilmStretch',
 ];
 test('wet detail controls keep the declared material order and unconditional buffer layout', () => {
     const buffer = input.match(/CBUFFER_START\(UnityPerMaterial\)([\s\S]*?)CBUFFER_END/)[1];
     const names = [...current.keys()];
     const declarations = [...buffer.matchAll(/\b(?:half|float)\s+(_\w+)\s*;/g)].map(match => match[1]);
     for (const list of [names, declarations]) {
-        const start = list.indexOf('_WetStreakAmount');
+        const start = list.indexOf('_WetRainAmount');
         assert.ok(start >= 0, 'wet detail controls are present');
         assert.deepEqual(list.slice(start, start + wetDetailProperties.length), wetDetailProperties);
     }
@@ -2798,14 +2794,16 @@ test('wetness is opt-in and keeps all material values in the unconditional share
     for (const [name, [type, value]] of Object.entries(wetProperties)) {
         assert.equal(current.get(name)?.type.replace(/\s/g, ''), type, name + ' type/range');
         assert.equal(current.get(name)?.value, value, name + ' default');
-        assert.match(buffer, new RegExp((wetDetailProperties.includes(name) ? 'float' : 'half') + '\\s+' + name + ';'));
+        assert.match(buffer, new RegExp((['_WetFilm', '_WetFilmStretch'].includes(name) ? 'float' : 'half') + '\\s+' + name + ';'));
     }
     assert.ok(!/#if[^\n]*_FT_WET/.test(buffer), 'wet properties must not change buffer offsets');
     assert.match(setup, /SetKeyword\(material, "_FT_WET", On\(material, "_UseWet"\)\)/);
     assert.ok(!current.has('_FT_Wet0') && !current.has('_FT_Wet1'), 'globals never shadowed by materials');
+    assert.ok(!current.has('_FT_WetRainMask') && !current.has('_FT_WetRainNormal'), 'rain textures are globals, not material properties');
     assert.match(wetSource, /float4 _FT_Wet0;/);
     assert.match(wetSource, /float4 _FT_Wet1;/);
-    assert.ok(!/SAMPLE_TEXTURE|TEXTURE2D/.test(wetSource), 'wetness adds no textures or samplers');
+    assert.match(wetSource, /TEXTURE2D\(_FT_WetRainMask\);/);
+    assert.match(wetSource, /TEXTURE2D\(_FT_WetRainNormal\);/);
 });
 test('wet keywords affect only main Forward, SeeThroughHair and Outline fragments', () => {
     for (const [, block] of shader.matchAll(/\bPass\s*\{([\s\S]*?)ENDHLSL\s*\}/g)) {
@@ -2820,7 +2818,7 @@ test('wet keywords affect only main Forward, SeeThroughHair and Outline fragment
     }
     const passes = read('Shaders/FairyToonPasses.hlsl');
     const forward = hlslBody(passes, 'FairyToonForwardSurface');
-    assert.match(forward, /s\.albedo = base\.rgb;\s*#if defined\(_FT_WET\)\s*FairyToonApplyWet\(s, input\.uv0\)/);
+    assert.ok(forward.indexOf('s.albedo = base.rgb;') >= 0 && forward.indexOf('s.albedo = base.rgb;') < forward.indexOf('FairyToonApplyWet(s, input.uv0)'), 'wet albedo adjustment follows base albedo');
     assert.match(forward, /FairyToonSurface s = \(FairyToonSurface\)0/);
     assert.match(forward, /FairyToonApplyWetDetails\(s, input\.uv0\)/);
     assert.ok(forward.indexOf('FairyToonClipAlpha(base.a)') < forward.indexOf('FairyToonApplyWetDetails('), 'wet opacity cannot resurrect clipped pixels');
@@ -2869,23 +2867,21 @@ test('wet albedo preserves dry colours exactly and darkens porous materials more
     assert.ok(Math.abs(apply(.5,1,1)-.4)<1e-12);
     assert.ok(apply(.5,1,1,.8)<apply(.5,1,1));
 });
-test('Endfield wet smoothness precedes geometric AA without lowering dry smoothness', () => {
+test('Endfield keeps base smoothness dry and lets wet specular carry water gloss', () => {
     const ef=hlslBody(read('Shaders/FairyToonEndfield.hlsl'),'FairyToonEFGetSurface');
-    assert.ok(ef.indexOf('max(smoothness, _WetSmoothness)')<ef.indexOf('ddx(s.N)'));
-    const adjustment=ef.match(/smoothness = lerp\(smoothness, max\(smoothness, _WetSmoothness\), s\.wet\);/)[0];
-    for(const dry of [0,.3,.9,1]) for(const wet of [0,.5,1]) {
-        const actual=scalarHlsl(adjustment+'return smoothness;',[],{smoothness:dry,s:{wet},_WetSmoothness:.85,
-            max:Math.max,lerp:(a,b,t)=>a+(b-a)*t});
-        assert.ok(actual>=dry && actual<=1);
-        if(wet===0) assert.equal(actual,dry);
-    }
+    assert.ok(!ef.includes('_WetSmoothness'), 'wetness does not raise base fabric smoothness into a horizon mirror');
+    assert.ok(ef.includes('ddx(s.N)'), 'geometric specular AA remains active on Endfield surface');
 });
 test('wet film follows material reflection before MatCap and receives each mode character shadow', () => {
     const body=hlslBody(read('Shaders/FairyToonCore.hlsl'),'FairyToonShade');
+    const sat=x=>Math.min(1,Math.max(0,x));
     for (const wet of [false,true]) for (const endfield of [false,true]) {
         const events=[];
         const col=scalarHlsl(body,['_FT_REFLECTION','_FT_MATCAP',...(wet?['_FT_WET']:[]),...(endfield?['_FT_ENDFIELD']:[])],{
-            s:{dissolveEdge:0},uv0:17,ftCharShadowVisibility:.3,_DissolveColor:{rgb:0},
+            s:{dissolveEdge:0,layerDissolveEdges:{x:0,y:0},wet:0,wetRain:0},uv0:17,ftCharShadowVisibility:.3,
+            _DissolveColor:{rgb:0},_Main2ndDissolveColor:{rgb:0},_Main3rdDissolveColor:{rgb:0},
+            _WetPorosity:.7,_WetHaze:0,_FT_WetDebug:{y:0},
+            saturate:sat,min:Math.min,max:Math.max,lerp:(a,b,t)=>a+(b-a)*t,
             FairyToonShadeBase:(s,l)=>{events.push('base');l.charShadow=.7;return 2;},
             FairyToonReflection:(s,l,col)=>{events.push('reflection');return col+7;},
             FairyToonMatCap:(s,l,col)=>{events.push('matcap');return col+11;},
@@ -2910,7 +2906,8 @@ test('wet inspector and offline matrix expose shared film controls and legacy To
     assert.match(compile,/Wet globals leaked into vertex stage/);
 });
 const wetMath = {
-    min:Math.min,max:Math.max,abs:Math.abs,sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,floor:Math.floor,
+    min:Math.min,max:Math.max,abs:Math.abs,sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,floor:Math.floor,pow:Math.pow,
+    fmod:(x,y)=>x-y*Math.trunc(x/y),
     saturate:x=>Math.min(1,Math.max(0,x)),clamp:(x,a,b)=>Math.min(b,Math.max(a,x)),
     lerp:(a,b,t)=>a+(b-a)*t,frac:x=>x-Math.floor(x),step:(a,x)=>x>=a?1:0,
     smoothstep:(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);},
@@ -2922,25 +2919,20 @@ const wetAdd = (a,b) => wetVec(a.x+b.x,a.y+b.y,a.z+b.z);
 const wetSub = (a,b) => wetVec(a.x-b.x,a.y-b.y,a.z-b.z);
 const wetCross = (a,b) => wetVec(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const wetNormalize = a => wetScale(a,1/Math.sqrt(Math.max(wetDot(a,a),1e-12)));
-function wetGravity(N) {
-    const body=hlslBody(wetSource,'FairyToonWetGravity')
-        .replace('float3(0.0, -1.0, 0.0) + N * N.y','add(float3(0.0, -1.0, 0.0), scale(N, N.y))')
-        .replace('G * rsqrt(max(g2, 1e-6))','scale(G, rsqrt(max(g2, 1e-6)))')
-        .replace('float3(0.0, 0.0, 1.0) - N * N.z','sub(float3(0.0, 0.0, 1.0), scale(N, N.z))');
-    return scalarHlsl(body,[],{...wetMath,N,float3:wetVec,dot:wetDot,add:wetAdd,sub:wetSub,
-        scale:wetScale,rsqrt:x=>1/Math.sqrt(x),SafeNormalize:wetNormalize});
-}
 function wetGGX(N,G,V,L,acrossRoughness,alongRoughness) {
-    const body=hlslBody(wetSource,'FairyToonWetGGX').replace('SafeNormalize(V + L)','SafeNormalize(add(V, L))');
+    const body=hlslBody(wetSource,'FairyToonWetGGX')
+        .replace('G - N * dot(G, N)','sub(G, scale(N, dot(G, N)))')
+        .replace('SafeNormalize(V + L)','SafeNormalize(add(V, L))');
     return scalarHlsl(body,[],{...wetMath,N,G,V,L,acrossRoughness,alongRoughness,float3:wetVec,
-        cross:wetCross,dot:wetDot,length:x=>Math.sqrt(wetDot(x,x)),add:wetAdd,SafeNormalize:wetNormalize,
+        cross:wetCross,dot:wetDot,length:x=>Math.sqrt(wetDot(x,x)),add:wetAdd,sub:wetSub,scale:wetScale,normalize:wetNormalize,SafeNormalize:wetNormalize,
         FairyToonWetFresnel:cosine=>scalarHlsl(hlslBody(wetSource,'FairyToonWetFresnel'),[],{...wetMath,cosine})});
 }
 test('wet anisotropic GGX remains finite at roughness zero, horizontal normals and grazing views', () => {
     for(const N of [wetVec(0,0,1),wetVec(0,1,0),wetVec(0,-1,0)]) {
-        const G=wetGravity(N),T=wetNormalize(wetCross(G,N));
+        const rawG=wetSub(wetVec(0,-1,0),wetScale(N,-N.y));
+        const G=wetDot(rawG,rawG)>1e-6?wetNormalize(rawG):wetVec(0,0,1);
+        const T=wetNormalize(wetCross(G,N));
         assert.ok(Math.abs(wetDot(N,G))<1e-8,'gravity frame is tangent');
-        assert.ok(Math.abs(wetDot(G,G)-1)<1e-8,'horizontal fallback is normalized');
         for(const ax of [0,1e-8,.0025,.0225,.28,1]) for(const ay of [0,.0025,.28,1]) {
             for(const V of [N,wetNormalize(wetAdd(T,wetScale(N,1e-7)))]) {
                 const value=wetGGX(N,G,V,N,ax,ay);
@@ -2949,65 +2941,86 @@ test('wet anisotropic GGX remains finite at roughness zero, horizontal normals a
             }
         }
     }
-    const N=wetVec(0,0,1),G=wetGravity(N),T=wetCross(G,N),V=N;
+    const N=wetVec(0,0,1),G=wetVec(0,-1,0),T=wetCross(G,N),V=N;
     const along=wetNormalize(wetAdd(N,wetScale(G,.2))),across=wetNormalize(wetAdd(N,wetScale(T,.2)));
     assert.ok(wetGGX(N,G,V,along,.0225,.28)>wetGGX(N,G,V,across,.0225,.28),'film lobe stretches along gravity');
     assert.ok(Math.abs(wetGGX(N,G,V,along,.1,.1)-wetGGX(N,G,V,across,.1,.1))<1e-12,'zero stretch is isotropic');
 });
-test('wet flow slows continuously to rest after eight seconds and rain keeps moving', () => {
-    const body=hlslBody(wetSource,'FairyToonWetFlowTime');
-    const flow=(time,rain=0,clock=123)=>scalarHlsl(body,[],{...wetMath,_FT_Wet0:{w:time},_FT_Wet1:{x:rain},_Time:{y:clock}});
-    assert.equal(flow(-1),0);
-    const times=[0,1,4,7.9,8,9,90],positions=times.map(time=>flow(time));
-    for(let i=1;i<positions.length;i++) assert.ok(positions[i]>=positions[i-1]);
-    assert.equal(flow(8),flow(90));
-    assert.ok(flow(8)-flow(7.99)<.0001,'velocity approaches zero without a snap');
-    assert.ok(flow(90,1,124)>flow(90,1,123));
-});
-test('wet trails preserve alpha holes, affect only transparent coverage and skip dry or submerged details', () => {
+test('wet flipbook rain details preserve alpha holes, skip dry or unbound fragments and compute gradients early', () => {
     const body=hlslBody(wetSource,'FairyToonApplyWetDetails');
     const alpha=body.match(/#if defined\(_SURFACE_TYPE_TRANSPARENT\)([\s\S]*?)#endif/)[0];
     for(const defines of [[],['_ALPHATEST_ON'],['_SURFACE_TYPE_TRANSPARENT']]) {
-        for(const value of [0,.001,.125,.4,1]) for(const streak of [0,.5,1]) {
-            const s={alpha:value,wetStreak:streak};
-            scalarHlsl(alpha,defines,{...wetMath,s,_WetStreakDarken:.45});
+        for(const value of [0,.001,.125,.4,1]) for(const mask of [0,.5,1]) {
+            const s={alpha:value};
+            scalarHlsl(alpha,defines,{...wetMath,s,mask,darken:.5});
             assert.ok(Number.isFinite(s.alpha) && s.alpha>=value && s.alpha<=1);
-            if(!defines.includes('_SURFACE_TYPE_TRANSPARENT') || value===0 || streak===0) assert.equal(s.alpha,value);
+            if(!defines.includes('_SURFACE_TYPE_TRANSPARENT') || value===0 || mask===0) assert.equal(s.alpha,value);
             else if(value<1) assert.ok(s.alpha>value);
         }
     }
-    for(const state of [{wet:0,height:2},{wet:1,height:-1},{wet:1,height:0}]) {
-        const s={albedo:.7,alpha:.4,N:wetVec(0,0,1),wet:state.wet,positionWS:{y:state.height}};
-        scalarHlsl(body,[],{...wetMath,s,uv0:0,ddx:()=>0,ddy:()=>0,_WetStreakAmount:.55,_FT_Wet0:{z:0},
-            FairyToonWetStreak:()=>assert.fail('dry/submerged fragments must skip streak work')});
-        assert.equal(s.albedo,.7);assert.equal(s.alpha,.4);assert.equal(s.wetStreak,0);
-        assert.deepEqual(s.wetFilmNormal,s.N);
+    assert.ok(body.indexOf('ddx(baseUV * tc)')>=0 && body.indexOf('ddx(baseUV * tc)')<body.indexOf('if (s.wet'),'UV0 derivatives precede the wet-front branch');
+    assert.ok(body.indexOf('ddx(s.positionWS)')>=0 && body.indexOf('ddx(s.positionWS)')<body.indexOf('if (s.wet'),'world-space derivatives for gravity alignment precede the wet-front branch');
+    assert.match(body,/SAMPLE_TEXTURE2D_GRAD\(_FT_WetRainMask/);
+    assert.match(body,/SAMPLE_TEXTURE2D_GRAD\(_FT_WetRainNormal/);
+    assert.match(body,/abs\(8\.0 - \(base \+ 1\.0\)\)/,'8x8 flipbook uses InvertY=1');
+    assert.ok(!body.includes('_FT_WetRootPos'),'rain streaks anchor to skinned UV0 rather than unskinned root world position');
+    for(const state of [{wet:0,bound:1,z:-1e5},{wet:1,bound:0,z:-1e5},{wet:1,bound:1,z:5}]) {
+        const s={albedo:.7,alpha:.4,N:wetVec(0,0,1),origN:wetVec(0,0,1),wet:state.wet,positionWS:wetVec(0,2,0)};
+        const prefix=body.slice(0,body.indexOf('float3 worldUp ='))
+            .replace('uv0 * uvScale','scale2(uv0, uvScale)')
+            .replace(/ddx\(baseUV \* tc\) \* 0\.75/g,'scale2(ddx(mul2(baseUV, tc)), 0.75)')
+            .replace(/ddy\(baseUV \* tc\) \* 0\.75/g,'scale2(ddy(mul2(baseUV, tc)), 0.75)');
+        scalarHlsl(prefix,[],{...wetMath,s,uv0:{x:.25,y:.5},ddx:()=>({x:0,y:0}),ddy:()=>({x:0,y:0}),
+            float2:(x,y)=>({x,y}),scale2:(v,k)=>({x:v.x*k,y:v.y*k}),mul2:(a,b)=>({x:a.x*b.x,y:a.y*b.y}),
+            _FT_WetRain0:{x:.36},_FT_WetRain1:{w:state.bound},_FT_Wet0:{y:0,z:state.z,w:0},_FT_Wet1:{x:1},
+            _FT_WetDebug:{z:0},_WetRainAmount:1});
+        assert.equal(s.albedo,.7);assert.equal(s.alpha,.4);assert.equal(s.wetRain,0);assert.equal(s.wetShine,0);assert.equal(s.wetFilm,0);
     }
-    assert.ok(body.indexOf('ddx(uv0)')<body.indexOf('if (s.wet'),'derivatives precede the wet-front branch');
+    assert.match(body,/#if defined\(_FT_EF_EYE\)/,'eyes skip rain streaks');
+    assert.match(body,/SAMPLE_TEXTURE2D\(_EFEyeMask/,'face eye mask skips rain streaks');
+    const shineBlock=body.slice(body.indexOf('#if defined(_FT_EF_HAIR)\n        // Hair keeps'),body.indexOf('float3 along ='));
+    const hairS={wetShine:1};
+    scalarHlsl(shineBlock,['_FT_EF_HAIR'],{...wetMath,s:hairS,mask:1,_FT_WetRain1:{z:1}});
+    assert.equal(hairS.wetShine,0,'hair zeroes discrete wetShine droplet spots');
+    const clothS={wetShine:0};
+    scalarHlsl(shineBlock,[],{...wetMath,s:clothS,mask:.5,_FT_WetRain1:{z:1}});
+    assert.ok(clothS.wetShine>0.8,'cloth retains strong wetShine on rivulets & beads');
+    const alignBlock=body.slice(body.indexOf('float3 worldUp ='),body.indexOf('// Vertical and upward-facing'))
+        .replace(/float3 worldUp = float3\(0\.0, 1\.0, 0\.0\);/,'float worldUp = wetVec(0, 1, 0);')
+        .replace(/float2 uvUp = sa \* duvx \+ sb \* duvy;/,'float uvUp = add2(scale2(duvx, sa), scale2(duvy, sb));')
+        .replace(/rainUV = baseUV\.yx;/g,'rainUV = {x:baseUV.y,y:baseUV.x};')
+        .replace(/ddxSample = ddxUV\.yx;/g,'ddxSample = {x:ddxUV.y,y:ddxUV.x};')
+        .replace(/ddySample = ddyUV\.yx;/g,'ddySample = {x:ddyUV.y,y:ddyUV.x};')
+        + 'return rainUV;';
+    const runAlign=(duvx,duvy)=>scalarHlsl(alignBlock,[],{...wetMath,wetVec,dot:wetDot,
+        dpx:wetVec(1,0,0),dpy:wetVec(0,1,0),duvx,duvy,
+        baseUV:{x:2,y:5},ddxUV:{x:1,y:0},ddyUV:{x:0,y:1},
+        add2:(a,b)=>({x:a.x+b.x,y:a.y+b.y}),scale2:(v,k)=>({x:v.x*k,y:v.y*k})});
+    assert.deepEqual(runAlign({x:1,y:0},{x:0,y:1}),{x:2,y:5},'upright UV island stays unrotated');
+    assert.deepEqual(runAlign({x:1,y:0},{x:0,y:-1}),{x:2,y:-5},'inverted-V UV island flips vertically for gravity');
+    assert.deepEqual(runAlign({x:0,y:1},{x:1,y:0}),{x:5,y:2},'90-deg rotated UV island swaps axes for gravity');
+    assert.deepEqual(runAlign({x:0,y:1},{x:-1,y:0}),{x:5,y:-2},'270-deg rotated UV island swaps & flips for gravity');
 });
-test('wet streak default coverage permits branching from the same column hash', () => {
-    const body=hlslBody(wetSource,'FairyToonWetStreak');
-    assert.equal((body.match(/FairyToonWetHash4\(/g)||[]).length,1);
-    let hashCalls=0,coreCalls=0;
-    const value=scalarHlsl(body,[],{...wetMath,p:{x:.5,y:7},px:{x:.01,y:0},py:{x:0,y:.01},gradient:0,
-        _WetStreakAmount:Number(current.get('_WetStreakAmount').value),_WetStreakFlow:.03,
-        FairyToonWetHash4:()=>{hashCalls++;return {x:.5,y:.5,z:.9,w:.3};},FairyToonWetFlowTime:()=>0,
-        FairyToonWetTrailCore:()=>++coreCalls===1?0:1,float2:()=>0});
-    assert.equal(hashCalls,1);
-    assert.ok(value>0,'a branch interior remains eligible at default trail coverage');
-});
-test('wet reflection survives direct-light shadowing and layer mismatch in both shading modes', () => {
+test('wet reflection survives direct-light shadowing and layer mismatch in both shading modes and has zero dark self-glow', () => {
     const full=hlslBody(wetSource,'FairyToonWetSpecular');
-    const body=full.slice(full.indexOf('Light light =')).replace('Light light =','float light =');
-    const shade=(matching,shadow,characterShadow)=>{
+    assert.ok(!/skyKeyDir|rimKeyL|rimKeyR/.test(full),'water specular uses world-space sky directions, not camera-welded view vectors');
+    const body=full.slice(full.indexOf('Light light ='))
+        .replace('Light light =','float light =')
+        .replace(/reflect\(-s\.V,/g,'reflect(neg(s.V),')
+        .replace(/N - s\.origN/g,'sub(N, s.origN)');
+    const neg=v=>wetVec(-v.x,-v.y,-v.z);
+    const reflect=(I,N)=>{const k=2*wetDot(I,N);return wetSub(I,wetScale(N,k));};
+    const shade=(matching,shadow,characterShadow,probeVal=3,shVal=0.5,lightCol=4)=>{
         let probes=0;
         const value=scalarHlsl(body,['_LIGHT_LAYERS'],{...wetMath,
-            s:{wet:.8,wetStreak:.1,positionWS:{y:1},V:wetVec(0,0,1),screenUV:0},N:wetVec(0,0,1),G:0,
-            acrossRoughness:.01,alongRoughness:.2,perceptualRoughness:.1,strength:.7,characterShadow,
-            _WetDropAmount:0,_FT_Wet0:{z:0},GetMainLight:()=>({color:4,distanceAttenuation:.5,shadowAttenuation:shadow,layerMask:1}),
+            s:{wet:.8,wetShine:.5,wetFilm:.4,N:wetVec(0,0.2,0.98),origN:wetVec(0,0,1),positionWS:{y:1},V:wetVec(0,0,1),screenUV:0},
+            N:wetVec(0,0.4,0.9165),G:wetVec(0,-1,0),
+            acrossRoughness:.08,alongRoughness:.16,strength:.7,characterShadow,
+            GetMainLight:()=>({color:lightCol,direction:wetVec(0,0.7,0.7),distanceAttenuation:.5,shadowAttenuation:shadow,layerMask:1}),
             TransformWorldToShadowCoord:()=>0,half4:()=>0,IsMatchingLightLayer:()=>matching,GetMeshRenderingLayer:()=>1,
-            FairyToonWetGGX:()=>2,reflect:()=>0,dot:wetDot,FairyToonWetFresnel:()=>.02,
-            GlossyEnvironmentReflection:()=>{probes++;return 3;},
+            FairyToonWetGGX:wetGGX,dot:wetDot,SafeNormalize:wetNormalize,float3:wetVec,neg,sub:wetSub,reflect,
+            length:v=>Math.hypot(v.x,v.y,v.z),SampleSH:()=>shVal,
+            GlossyEnvironmentReflection:()=>{probes++;return probeVal;},
         });
         assert.equal(probes,1);
         return value;
@@ -3017,91 +3030,19 @@ test('wet reflection survives direct-light shadowing and layer mismatch in both 
     assert.equal(shade(true,0,1),env);
     assert.equal(shade(true,1,0),env);
     assert.ok(shade(true,1,1)>env);
+    assert.equal(shade(true,0,1,0,0,0),0,'pitch-black scene with zero probe/SH/light has zero wet self-glow');
+    assert.match(full,/half domeRim = smoothstep\(0\.12, 0\.56, domeSlope\);/,'streakEnv uses slope-gated domeRim with zero flat chalk floor');
+    assert.match(full,/waterFresnel \* domeRim/,'streakEnv multiplies waterFresnel by domeRim directly (no additive chalk bias)');
     const prefix=full.slice(0,full.indexOf('float3 N ='))+'return strength;';
     for(const endfield of [false,true]) {
-        const run=(wet,film,spec)=>scalarHlsl(prefix,endfield?['_FT_ENDFIELD']:[],{...wetMath,
-            s:{wet,positionWS:0},uv0:0,ddx:()=>0,ddy:()=>0,_WetFilm:film,_WetSpecular:spec});
-        assert.equal(run(0,.7,.5),0);assert.equal(run(1,0,.5),0);
+        const run=(wet,film,spec,shine=1,wetFilm=0)=>scalarHlsl(prefix,endfield?['_FT_ENDFIELD']:[],{...wetMath,
+            s:{wet,wetShine:shine,wetFilm,positionWS:0},_WetFilm:film,_WetSpecular:spec});
+        assert.equal(run(0,.7,.5),0);assert.equal(run(1,0,.5),0);assert.equal(run(1,.7,.5,0,0),0);
+        assert.equal(run(1,.7,.5,0,.5),endfield?.7:.35);
         assert.equal(run(1,.7,.5),endfield?.7:.35);
         assert.equal(run(1,.7,0),endfield?.7:0);
     }
-});
-test('wet droplets keep static raw-UV seeds and AA, and disappear below the current water surface', () => {
-    const drop=hlslBody(wetSource,'FairyToonWetDrop'),spec=hlslBody(wetSource,'FairyToonWetSpecular');
-    assert.ok(!/_Time|positionWS/.test(drop),'droplet pattern stays attached to the mesh');
-    assert.match(drop,/uv0\s*\/\s*scale/);
-    assert.match(drop,/max\(_WetDropScale,\s*1e-5\)/);
-    assert.match(drop,/length\(duvx\)\s*\+\s*length\(duvy\)/);
-    assert.match(spec,/if \(_WetDropAmount > 0\.0 && aboveWater > 0\.0\)/);
-    assert.match(spec,/FairyToonWetDrop\(uv0, duvx, duvy, dome\) \* s\.wet \* aboveWater/);
-    assert.ok(spec.indexOf('ddx(uv0)')<spec.indexOf('if (s.wet'));
-});
-
-test('wet trail analytic gradients agree with finite differences through the antialiased edge', () => {
-    const body=hlslBody(wetSource,'FairyToonWetTrailCore').replace(/return ([^;]+);/,'return {mask:($1),gradient};');
-    const sample=(distance,width,aa)=>scalarHlsl(body,[],{...wetMath,distance,width,aa,gradient:0,sign:Math.sign});
-    for(const width of [.0833,.2,.35]) for(const aa of [.001,.05,.5]) {
-        for(const distance of [-.8,-.4,-.15,-.08,0,.08,.15,.4,.8]) {
-            const value=sample(distance,width,aa),step=1e-7;
-            const numerical=(sample(distance+step,width,aa).mask-sample(distance-step,width,aa).mask)/(2*step);
-            assert.ok(Number.isFinite(value.mask) && value.mask>=0 && value.mask<=1);
-            assert.ok(Number.isFinite(value.gradient));
-            assert.ok(Math.abs(value.gradient-numerical)<2e-5,'normal gradient '+JSON.stringify({distance,width,aa,analytic:value.gradient,numerical}));
-        }
-    }
-});
-test('wet UV direction handles mirrored and degenerate mappings and scale zero is bounded', () => {
-    const body=hlslBody(wetSource,'FairyToonWetDownUV').replace('sa * duvx + sb * duvy','add(scale(duvx, sa), scale(duvy, sb))');
-    const vec2=(x,y)=>({x,y});
-    const down=(axis,dpx,dpy,duvx=vec2(.1,0),duvy=vec2(0,.1))=>scalarHlsl(body,[],{...wetMath,
-        _WetStreakAxis:axis,dpx,dpy,duvx,duvy,float2:vec2,
-        dot:(a,b)=>a.x*b.x+a.y*b.y+(a.z||0)*(b.z||0),
-        add:(a,b)=>vec2(a.x+b.x,a.y+b.y),scale:(a,b)=>vec2(a.x*b,a.y*b)});
-    const zero=wetVec(0,0,0),X=wetVec(1,0,0),Y=wetVec(0,1,0),downY=wetVec(0,-1,0);
-    assert.deepEqual(down(0,X,downY),vec2(0,1));
-    assert.deepEqual(down(0,X,Y),vec2(0,-1));
-    assert.deepEqual(down(0,downY,X),vec2(1,0));
-    assert.deepEqual(down(0,downY,X,vec2(-.1,0)),vec2(-1,0));
-    assert.deepEqual(down(0,zero,zero),vec2(0,1));
-    for(const [axis,want] of [[1,vec2(0,1)],[2,vec2(0,-1)],[3,vec2(1,0)],[4,vec2(-1,0)]]) {
-        assert.deepEqual(down(axis,zero,zero),want);
-    }
-    for(const [fn,prop] of [['FairyToonApplyWetDetails','_WetStreakScale'],['FairyToonWetDrop','_WetDropScale']]) {
-        const initializer=hlslBody(wetSource,fn).match(/float scale = [^;]+;/)[0]+'return scale;';
-        for(const value of [-1,0,1e-8,.006,.025]) {
-            const scale=scalarHlsl(initializer,[],{...wetMath,[prop]:value});
-            assert.ok(Number.isFinite(1/scale) && scale>=1e-5);
-            if(value>=1e-5) assert.equal(scale,value);
-        }
-    }
-});
-
-test('wet streak masks and gradients converge to zero at independent hash-column boundaries', () => {
-    const trailBody=hlslBody(wetSource,'FairyToonWetTrailCore').replace(/return ([^;]+);/,'return {mask:($1),gradient};');
-    const trail=(distance,width,aa)=>scalarHlsl(trailBody,[],{...wetMath,distance,width,aa,gradient:0,sign:Math.sign});
-    let body=hlslBody(wetSource,'FairyToonWetStreak');
-    body=body.replace(/float (mainCore|forkCore) = FairyToonWetTrailCore\((.*), (mainGrad|forkGrad)\);/g,
-        (_,name,args,gradient)=>'const '+name+'Sample=trail('+args+'); float '+name+'='+name+'Sample.mask; '+gradient+'='+name+'Sample.gradient;');
-    body=body.replace('gradient = (gradient * columnFade + float2(core * columnGradient, 0.0)) * envelope * coverage * resolved;',
-        'gradient = mul2(add2(mul2(gradient, columnFade), float2(core * columnGradient, 0.0)), envelope * coverage * resolved);');
-    body=body.replace(/return ([^;]+);\s*$/,'return {mask:($1),gradient};');
-    const sample=(x,y,footprint)=>{
-        let hashes=0;
-        const result=scalarHlsl(body,[],{...wetMath,p:{x,y},px:{x:footprint,y:0},py:{x:0,y:.01},gradient:0,
-            _WetStreakAmount:.55,_WetStreakFlow:.03,FairyToonWetFlowTime:()=>0,trail,float2:(x,y)=>({x,y}),
-            mul2:(v,a)=>({x:v.x*a,y:v.y*a}),add2:(a,b)=>({x:a.x+b.x,y:a.y+b.y}),
-            FairyToonWetHash4:cell=>{hashes++;return {x:Math.abs(cell.x)%2,y:1,z:.9,w:.3};}});
-        assert.equal(hashes,1,'only one hash per streak column');
-        assert.ok(Number.isFinite(result.gradient.x) && Number.isFinite(result.gradient.y));
-        assert.ok(Math.abs(result.gradient.x)<1000 && Math.abs(result.gradient.y)<1000);
-        return result;
-    };
-    for(const boundary of [-1,0,1,2]) for(const y of [7,53,99]) for(const footprint of [.01,.8]) {
-        assert.equal(sample(boundary,y,footprint).mask,0);
-        const left=sample(boundary-1e-6,y,footprint),right=sample(boundary+1e-6,y,footprint);
-        assert.ok(left.mask<1e-8 && right.mask<1e-8,'mask vanishes from both adjacent columns');
-        assert.ok(Math.abs(left.gradient.x)<.01 && Math.abs(right.gradient.x)<.01,'normal gradient also vanishes at the seam');
-    }
+    assert.equal(scalarHlsl(prefix,['_FT_EF_EYE'],{...wetMath,s:{wet:1,wetShine:1,wetFilm:1},_WetFilm:1,_WetSpecular:1}),0,'eyes return zero wet specular');
 });
 
 // Endfield iris contracts and analytic regressions execute the HLSL scalar root solver offline.

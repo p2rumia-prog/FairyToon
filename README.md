@@ -17,28 +17,18 @@ Toon-first URP shaders using lilToon-named properties: FairyToon plus separate R
 ## Wetness
 
 - Enable **Wetness** on the main FairyToon material and add `FairyToonWetness` to the character root. `FairyToonWaterVolume` polls the box's XZ footprint and top surface without requiring a Rigidbody, or integrations can call `SetWaterSurface(y)` / `ClearWaterSurface()`. Drying defaults to 90 seconds; `SoakHeight` and `Wetness` can seed a splash. The package has no KWS2 or game-code dependency.
-- Porosity and the UV-stable soak front retain step-1 mild global darkening. Raw-UV rivulets add stronger local darkening, reduced transparency, wandering splits/rejoins and film-only edge bumps. They move down the derivative-snapped gravity axis while fresh, settle over eight seconds, and flow under positive rain wetness.
-- Both modes add an anisotropic GGX water coat (F0 0.02), scene/character shadows and a sharp probe reflection. Endfield retains its own specular. In lilToon this replaces the old isotropic wet lobe: **`_WetSpecular` remains an extra multiplier on `_WetFilm`, its reflection and drops**. `_WetSmoothness` controls both modes; trails raise film smoothness to at least 0.95.
-- Sparse static Voronoi droplets have dome normals and sharp direct-light glints. Streaks/drops are hidden below the current water surface. Outline retains the global darkening; Forward and SeeThroughHair share all details.
+- Porosity and the UV-stable soak front retain step-1 mild global darkening and dry-haze loss (`_WetHaze`).
+- Animated 8×8 flipbook rain streaks (`rainMask` and `rainNormal` assigned on `FairyToonWetness`, technique reference: Unity樱花兔 RainDecal tutorial; textures not shipped in the package) project biplanarly in the character root frame (`_FT_WetRootPos`, `_FT_WetRootRight`, `_FT_WetRootForward`), darken albedo, increase transparent coverage, tilt surface normals, and feed an anisotropic GGX water coat (F0 0.02) plus sharp probe reflection (`_WetFilm`, `_WetSmoothness`, `_WetFilmStretch`, and `_WetSpecular` in Toon mode). Endfield retains its own specular. Streaks appear during rain or within eight seconds of leaving water, are hidden below the current water surface, and are scaled per material by `_WetRainAmount`. Outline retains the global darkening; Forward and SeeThroughHair share all details.
 - **Wet details** controls, in material-buffer order:
 
 | Property | Default | Use |
 | --- | ---: | --- |
-| `_WetStreakAmount` | 0.55 | Fraction of streak columns populated. |
-| `_WetStreakScale` | 0.006 | UV length per cell (not frequency); target approximately 6 mm after mesh-density calibration. |
-| `_WetStreakDarken` | 0.45 | Trail darkening and transparent-alpha strengthening; alpha-zero holes remain empty. |
-| `_WetStreakBump` | 0.15 | Film normal tilt along trail edges. |
-| `_WetStreakFlow` | 0.03 | Approximate m/s at calibrated 6 mm cells; per-column variation, slowing to rest by 8 s. |
-| `_WetStreakAxis` | 0 | 0 Auto derivative snap; 1 +V down, 2 -V, 3 +U, 4 -U. Pin for unstable seams. |
-| `_WetFilm` | 0.7 | Added coat/reflection/drop intensity. |
+| `_WetRainAmount` | 1 | Per-material rain streak strength multiplier. |
+| `_WetFilm` | 0.7 | Added coat and reflection intensity. |
 | `_WetFilmStretch` | 0.85 | Along-gravity anisotropy (0 isotropic, 1 long narrow bands). |
-| `_WetDropAmount` | 0.04 | Probability of a drop in a cell. |
-| `_WetDropScale` | 0.025 | UV length per drop cell; target approximately 25 mm after calibration. |
+| `_WetSmoothness` | 0.85 | Glint sharpness (higher = thinner, sharper). |
 
-- Scales should be `sqrt(UV triangle area / world triangle area) * desired cell size in metres`; the lab measures/logs these per renderer/submesh, using per-slot copies for captures. Shared assets use an area-weighted estimate; distorted UVs and seam-axis stability still need visual tuning.
-- Detail cost above the existing soak noise: one vector hash for streaks, one 3×3 Voronoi search (nine vector hashes) for enabled drops, and one film probe lookup. Analytic trail gradients avoid extra pattern evaluations. Zero wet mask skips details; disabled features skip their own work. No new textures. Probe filtering is isotropic at the film's cross-gravity roughness; the direct coat is anisotropic. Existing specular clamp at 20 is retained.
-- Rain uses the existing smoothed rain-wetness global, so residual rain continues flowing until dry; transitions between rain and departure clocks may change the trail phase.
-- Shared globals are `_FT_Wet0 = (world soak line, wetness, water surface or -1e5, seconds since leaving)` and `_FT_Wet1 = (rain wetness, edge width, 0, 0)`. They support **one wet character at a time**. Multiple independently wet characters need a future per-renderer path.
+- Shared globals are `_FT_Wet0 = (world soak line, wetness, water surface or -1e5, seconds since leaving)`, `_FT_Wet1 = (rain wetness, edge width, 0, 0)`, `_FT_WetRainMask`, `_FT_WetRainNormal`, `_FT_WetRain0 = (metres per tile, fps, darken, water level)`, `_FT_WetRain1 = (normal strength, normal opacity, gloss opacity, bound flag)`, and `_FT_WetRootPos` / `_FT_WetRootRight` / `_FT_WetRootForward`. They support **one wet character at a time**. Multiple independently wet characters need a future per-renderer path.
 - `_UseWet` defaults off and derives `_FT_WET` in `FairyToonMaterialSetup.Apply`. Only Forward, SeeThroughHair and Outline compile the fragment feature; all properties remain unconditional in the shared material buffer. Separate Refraction, Fur and Gem shaders do not expose this wetness feature.
 - Offline checks: `node Packages/com.nw.fairytoon/Tests~/VerifyLayers.cjs`; `CompileShaders.ps1 -Shaders FairyToon -Wetness Both` covers dry/wet colour passes, constant-buffer layout and absence of wet vertex globals. Unity import, 6000.6.0f1 Editor compilation and visual captures still require a permitted Unity session.
 
@@ -663,7 +653,7 @@ Run `node --test Packages/com.nw.fairytoon/Tests~/VerifyLayers.cjs Packages/com.
 - lilToon by lilxyzw (MIT, https://github.com/lilxyzw/lilToon): property names and defaults, inspector layout, toon shading, rim, MatCap, reflection, face shadow, refraction / blur, geometry fur and gem formulas. Inspector wording and the copy / paste menu adapted from lilToon 2.4.1 are listed in `THIRD_PARTY_NOTICES.md`. FairyToon's own code still has no license in this repository.
 - SeeThroughHair 1.5.2 by goorm (https://goorm.me/docs/see-through-hair), ported with permission: stencil roles, early-Z, view-angle fade and fake shadow.
 - Endfield shading model: structure and constants from public analyses of Arknights: Endfield (Hypergryph) character rendering by LRyuki ("终末地角色渲染分析 通用材质") and qiudashu233 ("从零模仿复刻实现自己的终末地人物卡通渲染"), both on Zhihu; hair band layout (head-sphere normal, two lobes, flat top) after 图灵技术手记 ("头发各向异性——仿终末地", Zhihu); hair anti-sparkle lobe widening, the self-shadow N·L fade and the smooth-normal bake (weld, angle weights, coherence) after Ronald Burns' Endfield-style toon renderer write-up; the camera-aligned character projector, its 64-sample filter and the Endfield outline colour after Floraison's frame-capture analysis (floraison.io). Our own code; no game assets or shader code used. Environment BRDF: Brian Karis' analytic fit ("Physically Based Shading on Mobile", Epic Games).
-- Wetness ideas: ZMD rain-suite porosity and normal-Y rain weighting, plus KWS2 water-height/soak-line integration. Used only as look and design references; no ZMD assets or code were copied. Wet shading, gravity-UV rivulets, water-film coat, procedural droplet glints and runtime state are our own implementation.
+- Wetness ideas: ZMD rain-suite porosity and normal-Y rain weighting, KWS2 water-height/soak-line integration, and Unity樱花兔 RainDecal tutorial for the 8×8 flipbook rain streak technique (textures not shipped in the package). Used only as look and design references; no ZMD or tutorial assets/code are shipped in FairyToon. Wet shading, biplanar flipbook projection, water-film coat, and runtime state are our own implementation.
 - Tonemap curve form after Timothy Lottes, "Advanced Techniques and Optimization of HDR Color Pipelines" (GDC 2016); the post order and the hue-preserving idea after public Endfield frame-capture and recreation write-ups. Interleaved gradient noise after Jorge Jimenez (SIGGRAPH 2014).
 Compatibility: must compile on Unity 6000.6.0f1 (ProjectNW) and 6000.6.7f1.
 

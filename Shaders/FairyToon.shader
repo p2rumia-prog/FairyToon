@@ -270,18 +270,9 @@ Shader "FairyToon"
         _WetEdgeNoise ("Wet Front Noise (m)", Range(0, 0.1)) = 0.02
 
 
-        // Water details use raw mesh UV0, independent of texture tiling.
-        _WetStreakAmount ("Streak Coverage", Range(0, 1)) = 0.55
-        _WetStreakScale ("Streak Column Width (m)", Float) = 0.006
-        _WetStreakDarken ("Streak Darken / Opacity", Range(0, 1)) = 0.45
-        _WetStreakBump ("Trail Width", Range(0.25, 4)) = 2
-        _WetStreakFlow ("Fresh Streak Flow (m/s approx)", Range(0, 0.2)) = 0.03
-        _WetStreakAxis ("Trail Wander", Range(0, 3)) = 1
+        _WetRainAmount ("Rain Streak Amount", Range(0, 1)) = 1
         _WetFilm ("Water Film", Range(0, 2)) = 0.7
         _WetFilmStretch ("Film Gravity Stretch", Range(0, 1)) = 0.85
-        _WetDropAmount ("Droplet Chance", Range(0, 1)) = 0.07
-        _WetDropScale ("Droplet Size (m)", Range(0.0002, 0.006)) = 0.0016
-        _WetGlintAmount ("Glint Amount", Range(0, 1)) = 0.22
         _WetHaze ("Dry Haze Loss", Range(0, 1)) = 1
 
         // Sheer fabric (thin stockings): skin shows through where the fabric faces the view, fabric colour at the edges
@@ -340,9 +331,10 @@ Shader "FairyToon"
         [ToggleUI] _BacklightBackfaceMask ("Backface Mask", Int) = 1
 
         // Reflection (off by default)
-        [Toggle(_FT_REFLECTION)] _UseReflection ("Reflection", Int) = 0
+        [ToggleUI] _UseReflection ("Reflection", Int) = 0
         _Smoothness ("Smoothness", Range(0, 1)) = 1
         _SmoothnessTex ("Smoothness", 2D) = "white" {}
+        [Enum(UV0, 0, UV1, 1, UV2, 2, UV3, 3)] _SmoothnessTex_UVMode ("Smoothness UV Mode", Int) = 0
         [Gamma] _Metallic ("Metallic", Range(0, 1)) = 0
         _MetallicGlossMap ("Metallic", 2D) = "white" {}
         [Gamma] _Reflectance ("Reflectance", Range(0, 1)) = 0.04
@@ -587,7 +579,7 @@ Shader "FairyToon"
             #pragma shader_feature_local_fragment _FT_BACKLIGHT
             #pragma shader_feature_local _ _FT_GLITTER _FT_GLITTER_UV
             #pragma shader_feature_local_fragment _FT_SHADOW_RAMP
-            #pragma shader_feature_local_fragment _FT_REFLECTION
+            #pragma shader_feature_local _ _FT_REFLECTION _FT_REFLECTION_UV
             #pragma shader_feature_local_fragment _FT_MATCAP
             #pragma shader_feature_local_fragment _FT_RIM
             #pragma shader_feature_local_fragment _FT_RIMSHADE
@@ -910,7 +902,7 @@ Shader "FairyToon"
             #pragma shader_feature_local_fragment _FT_BACKLIGHT
             #pragma shader_feature_local _ _FT_GLITTER _FT_GLITTER_UV
             #pragma shader_feature_local_fragment _FT_SHADOW_RAMP
-            #pragma shader_feature_local_fragment _FT_REFLECTION
+            #pragma shader_feature_local _ _FT_REFLECTION _FT_REFLECTION_UV
             #pragma shader_feature_local_fragment _FT_MATCAP
             #pragma shader_feature_local_fragment _FT_RIM
             #pragma shader_feature_local_fragment _FT_RIMSHADE

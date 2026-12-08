@@ -10,6 +10,9 @@
 #if defined(_FT_GLITTER_UV)
     #define _FT_GLITTER 1
 #endif
+#if defined(_FT_REFLECTION_UV)
+    #define _FT_REFLECTION 1
+#endif
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -102,17 +105,9 @@ CBUFFER_START(UnityPerMaterial)
     half   _WetSpecular;
     half   _WetEdgeDarken;
     half   _WetEdgeNoise;
-    float  _WetStreakAmount;
-    float  _WetStreakScale;
-    float  _WetStreakDarken;
-    float  _WetStreakBump;
-    float  _WetStreakFlow;
-    float  _WetStreakAxis;
+    half   _WetRainAmount;
     float  _WetFilm;
     float  _WetFilmStretch;
-    float  _WetDropAmount;
-    float  _WetDropScale;
-    half   _WetGlintAmount;
     half   _WetHaze;
     // Sheer fabric
     half   _SheerAmount;
@@ -330,6 +325,7 @@ CBUFFER_START(UnityPerMaterial)
 
     // Reflection
     float4 _SmoothnessTex_ST;
+    half   _SmoothnessTex_UVMode;
     float4 _MetallicGlossMap_ST;
     float4 _ReflectionColorTex_ST;
     half   _Smoothness;
@@ -614,7 +610,7 @@ SAMPLER(sampler_ft_linear_clamp);
 #endif
 
 #if (defined(FAIRYTOON_PASS_FORWARD) && \
-     (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV))) || \
+     (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV) || defined(_FT_REFLECTION_UV))) || \
     defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV))
     #define FT_LAYER_EXTRA_UVS
     #define FT_LAYER_ATTRIBUTES \

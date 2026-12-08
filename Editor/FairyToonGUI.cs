@@ -2294,14 +2294,14 @@ namespace NW.FairyToon.Editor
         private void Wetness(bool endfield)
         {
 
-            if (!SearchAllows("_UseWet", "_WetPorosity", "_WetDarken", "_WetSaturation", "_WetHaze", "_WetSpecular", "_WetEdgeDarken", "_WetEdgeNoise", "_WetStreakAmount", "_WetStreakScale", "_WetStreakBump", "_WetStreakAxis", "_WetStreakDarken", "_WetStreakFlow", "_WetFilm", "_WetGlintAmount", "_WetSmoothness", "_WetFilmStretch", "_WetDropAmount", "_WetDropScale", "_WetPorosity|Porosity|Higher values soak and darken more; use low values for skin and metal.", "_WetDarken|Darken|Overall wet darkening, scaled by porosity.", "_WetSaturation|Saturation|Colour saturation of the wet area.", "_WetHaze|Dry Haze Loss|How much of the dry MatCap / rim sheen soaked fabric loses (what makes wet fabric read darker).", "_WetSpecular|Wet Specular|lilToon mode multiplier for the glints and droplets.", "_WetEdgeDarken|Front Darken|Dark band along the soaking edge.", "_WetEdgeNoise|Front Noise (m)|UV-stable height variation along the soaking edge.", "_WetStreakAmount|Coverage|Share of trail columns that are wet; columns cluster in groups.", "_WetStreakScale|Column Spacing (m)|Spacing of the trails around each limb, in metres.", "_WetStreakBump|Width|Trail width multiplier (1 = 1.5-6 mm).", "_WetStreakAxis|Wander|How much the trails meander as they run down (0 = straight).", "_WetStreakDarken|Darken / Opacity|How much darker and less sheer a soaked trail is.", "_WetStreakFlow|Fresh Flow (m/s)|Trails keep growing downwards for a few seconds after leaving water; rain keeps them running.", "_WetFilm|Glint Strength|Brightness of glints and droplets, in both shading modes.", "_WetGlintAmount|Glint Amount|Share of trail stretches still holding free water.", "_WetSmoothness|Glint Sharpness|Higher = thinner, sharper glints.", "_WetFilmStretch|Glint Stretch|Stretches glints along the limb.", "_WetDropAmount|Droplet Chance|Chance of a droplet per 9 mm of trail.", "_WetDropScale|Droplet Size (m)|Largest droplet radius in metres; the smallest are 40% of it.")) return;
+            if (!SearchAllows("_UseWet", "_WetPorosity", "_WetDarken", "_WetSaturation", "_WetHaze", "_WetSpecular", "_WetEdgeDarken", "_WetEdgeNoise", "_WetRainAmount", "_WetFilm", "_WetSmoothness", "_WetFilmStretch", "_WetPorosity|Porosity|Higher values soak and darken more; use low values for skin and metal.", "_WetDarken|Darken|Overall wet darkening, scaled by porosity.", "_WetSaturation|Saturation|Colour saturation of the wet area.", "_WetHaze|Dry Haze Loss|How much of the dry MatCap / rim sheen soaked fabric loses (what makes wet fabric read darker).", "_WetSpecular|Wet Specular|lilToon mode multiplier for the rain streak glints.", "_WetEdgeDarken|Front Darken|Dark band along the soaking edge.", "_WetEdgeNoise|Front Noise (m)|UV-stable height variation along the soaking edge.", "_WetRainAmount|Rain Streak Amount|Strength of the animated flipbook rain streaks on this material.", "_WetFilm|Glint Strength|Brightness of rain streak glints and reflection, in both shading modes.", "_WetSmoothness|Glint Sharpness|Higher = thinner, sharper glints.", "_WetFilmStretch|Glint Stretch|Stretches glints along gravity.")) return;
             var toggle = Prop("_UseWet");
             if (toggle == null || !BeginSection("Wetness", "ft.Wetness", toggle, false, PropertyBlock.Wetness)) return;
             P("_WetPorosity", "Porosity", "Higher values soak and darken more; use low values for skin and metal.");
             P("_WetDarken", "Darken", "Overall wet darkening, scaled by porosity.");
             P("_WetSaturation", "Saturation", "Colour saturation of the wet area.");
             P("_WetHaze", "Dry Haze Loss", "How much of the dry MatCap / rim sheen soaked fabric loses (what makes wet fabric read darker).");
-            if (!endfield) P("_WetSpecular", "Wet Specular", "lilToon mode multiplier for the glints and droplets.");
+            if (!endfield) P("_WetSpecular", "Wet Specular", "lilToon mode multiplier for the rain streak glints.");
             P("_WetEdgeDarken", "Front Darken", "Dark band along the soaking edge.");
             P("_WetEdgeNoise", "Front Noise (m)", "UV-stable height variation along the soaking edge.");
             string detailsKey = PrefsPrefix + "Foldout.WetDetails";
@@ -2311,21 +2311,11 @@ namespace NW.FairyToon.Editor
             {
                 using (new EditorGUI.IndentLevelScope())
                 {
-                    EditorGUILayout.LabelField(FairyToonL10n.Text("Trails (soaked streaks along each limb bone)"), EditorStyles.miniBoldLabel);
-                    P("_WetStreakAmount", "Coverage", "Share of trail columns that are wet; columns cluster in groups.");
-                    P("_WetStreakScale", "Column Spacing (m)", "Spacing of the trails around each limb, in metres.");
-                    P("_WetStreakBump", "Width", "Trail width multiplier (1 = 1.5-6 mm).");
-                    P("_WetStreakAxis", "Wander", "How much the trails meander as they run down (0 = straight).");
-                    P("_WetStreakDarken", "Darken / Opacity", "How much darker and less sheer a soaked trail is.");
-                    P("_WetStreakFlow", "Fresh Flow (m/s)", "Trails keep growing downwards for a few seconds after leaving water; rain keeps them running.");
-                    EditorGUILayout.LabelField(FairyToonL10n.Text("Glints (free water on the trails)"), EditorStyles.miniBoldLabel);
-                    P("_WetFilm", "Glint Strength", "Brightness of glints and droplets, in both shading modes.");
-                    P("_WetGlintAmount", "Glint Amount", "Share of trail stretches still holding free water.");
+                    EditorGUILayout.LabelField(FairyToonL10n.Text("Rain Streaks (flipbook)"), EditorStyles.miniBoldLabel);
+                    P("_WetRainAmount", "Rain Streak Amount", "Strength of the animated flipbook rain streaks on this material.");
+                    P("_WetFilm", "Glint Strength", "Brightness of rain streak glints and reflection, in both shading modes.");
                     P("_WetSmoothness", "Glint Sharpness", "Higher = thinner, sharper glints.");
-                    P("_WetFilmStretch", "Glint Stretch", "Stretches glints along the limb.");
-                    EditorGUILayout.LabelField(FairyToonL10n.Text("Droplets"), EditorStyles.miniBoldLabel);
-                    P("_WetDropAmount", "Droplet Chance", "Chance of a droplet per 9 mm of trail.");
-                    P("_WetDropScale", "Droplet Size (m)", "Largest droplet radius in metres; the smallest are 40% of it.");
+                    P("_WetFilmStretch", "Glint Stretch", "Stretches glints along gravity.");
                 }
             }
             EndSection();
@@ -2334,10 +2324,11 @@ namespace NW.FairyToon.Editor
         private void Reflection()
         {
 
-            if (!SearchAllows("_UseReflection", "_SmoothnessTex", "_Smoothness", "_MetallicGlossMap", "_Metallic", "_Reflectance", "_GSAAStrength", "_ApplySpecular", "_SpecularToon", "_SpecularBorder", "_SpecularBlur", "_SpecularNormalStrength", "_ApplyReflection", "_ReflectionNormalStrength", "_ReflectionCubeTex", "_ReflectionCubeColor", "_ReflectionCubeEnableLighting", "_ReflectionCubeOverride", "_ReflectionColorTex", "_ReflectionColor", "_ReflectionBlendMode", "_ReflectionApplyTransparency", "_SmoothnessTex|Smoothness", "_MetallicGlossMap|Metallic", "_ApplySpecular|Specular", "_SpecularToon|Toon", "_SpecularBorder|Border", "_SpecularBlur|Blur", "_SpecularNormalStrength|Normal Strength", "_ApplyReflection|sApplyReflection", "_ReflectionNormalStrength|Normal Strength", "_ReflectionCubeTex|Cubemap Fallback", "_ReflectionCubeEnableLighting|Cubemap Enable Lighting", "_ReflectionColorTex|Color")) return;
+            if (!SearchAllows("_UseReflection", "_SmoothnessTex", "_SmoothnessTex_UVMode", "_Smoothness", "_MetallicGlossMap", "_Metallic", "_Reflectance", "_GSAAStrength", "_ApplySpecular", "_SpecularToon", "_SpecularBorder", "_SpecularBlur", "_SpecularNormalStrength", "_ApplyReflection", "_ReflectionNormalStrength", "_ReflectionCubeTex", "_ReflectionCubeColor", "_ReflectionCubeEnableLighting", "_ReflectionCubeOverride", "_ReflectionColorTex", "_ReflectionColor", "_ReflectionBlendMode", "_ReflectionApplyTransparency", "_SmoothnessTex|Smoothness", "_MetallicGlossMap|Metallic", "_ApplySpecular|Specular", "_SpecularToon|Toon", "_SpecularBorder|Border", "_SpecularBlur|Blur", "_SpecularNormalStrength|Normal Strength", "_ApplyReflection|sApplyReflection", "_ReflectionNormalStrength|Normal Strength", "_ReflectionCubeTex|Cubemap Fallback", "_ReflectionCubeEnableLighting|Cubemap Enable Lighting", "_ReflectionColorTex|Color")) return;
             if (!BeginSection("Reflection", "sReflection", Prop("_UseReflection"), false, PropertyBlock.Reflection)) return;
             Tex("_SmoothnessTex", "_Smoothness", "Smoothness");
             ScaleOffset("_SmoothnessTex");
+            P("_SmoothnessTex_UVMode", "UV Mode");
             Tex("_MetallicGlossMap", "_Metallic", "Metallic");
             ScaleOffset("_MetallicGlossMap");
             P("_Reflectance");
