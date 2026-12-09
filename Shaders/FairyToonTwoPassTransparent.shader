@@ -255,8 +255,6 @@ Shader "FairyToon/TwoPassTransparent"
         _EFHairRootLift ("Root Lift (m above the hair centre)", Range(0, 0.3)) = 0
         _EFHairStrandBreakup ("Strand Breakup", Range(0, 2)) = 0
         _EFHairStrandBlur ("Breakup Blur (mip levels)", Range(1, 6)) = 3
-        _EFHairStrandLines ("Strand Lines", Range(0, 0.5)) = 0
-        _EFHairStrandFreq ("Strand Lines Density (per UV unit)", Range(20, 2000)) = 400
         _EFHairRootColor ("Root Colour (multiplier)", Color) = (0.75, 0.58, 0.47, 1)
 
         // Wetness (FairyToon; shared character state, off by default)

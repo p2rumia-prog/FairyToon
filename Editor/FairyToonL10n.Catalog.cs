@@ -758,8 +758,6 @@ namespace NW.FairyToon.Editor
             Add("p:_EFHairSpecular2", "Secondary Strength", "サブの強さ", "次层强度");
             Add("p:_EFHairStrandBlur", "Breakup Blur (mip levels)", "途切れのぼかし（ミップ段数）", "断裂模糊（mip 级数）");
             Add("p:_EFHairStrandBreakup", "Strand Breakup", "ストランドの途切れ", "发丝断裂");
-            Add("p:_EFHairStrandFreq", "Strand Lines Density (per UV unit)", "ストランド線の密度（UV 単位あたり）", "发丝线密度（每 UV 单位）");
-            Add("p:_EFHairStrandLines", "Strand Lines", "ストランドの線", "发丝线条");
             Add("p:_EFHairTopCut", "Primary Top Cut", "メインの上部カット", "主层顶部裁切");
             Add("p:_EFIris", "3D Iris", "3D 虹彩", "3D 虹膜");
             Add("p:_EFIrisCenterL", "Iris Centre L", "左の虹彩中心", "左虹膜中心");

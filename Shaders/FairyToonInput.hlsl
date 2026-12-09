@@ -455,8 +455,6 @@ CBUFFER_START(UnityPerMaterial)
     half4  _EFHairRootColor;
     half   _EFHairStrandBreakup;
     half   _EFHairStrandBlur;
-    half   _EFHairStrandLines;
-    half   _EFHairStrandFreq;
     half4  _EFHairColor2;
     half   _EFEyeLight;
     half4  _EFEyeShadowColor;

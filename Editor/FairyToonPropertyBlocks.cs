@@ -170,8 +170,6 @@ namespace NW.FairyToon.Editor
         new("_EFHairSpecular2", false, PropertyBlock.EndfieldHair),
         new("_EFHairStrandBlur", false, PropertyBlock.EndfieldHair),
         new("_EFHairStrandBreakup", false, PropertyBlock.EndfieldHair),
-        new("_EFHairStrandFreq", false, PropertyBlock.EndfieldHair),
-        new("_EFHairStrandLines", false, PropertyBlock.EndfieldHair),
         new("_EFHairTopCut", false, PropertyBlock.EndfieldHair),
         new("_EFIris", false, PropertyBlock.Iris),
         new("_EFIrisCenterL", false, PropertyBlock.Iris, PropertyBlock.IrisAvatar),
