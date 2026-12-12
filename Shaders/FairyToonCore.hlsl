@@ -16,6 +16,11 @@ struct FairyToonSurface
     #if defined(_FT_STOCKING_TEAR)
         half   tearRunMask; // 0..1 vertical nylon run coverage (attenuates MatCap / specular tension)
     #endif
+    #if defined(_FT_STOCKING_ROLL)
+        half   rollBunchMask; // 0..1 multi-ply rolled cuff density
+        half   rollAO;        // 0.44..1.0 concentric pleat valley & under-cuff contact AO
+        half   rollGlossMult; // attenuates MatCap / Reflection / Endfield specular in pleat creases
+    #endif
 
     half   wet;         // shared soak/rain mask; zero in dry variants
     #if defined(_FT_WET)
@@ -376,6 +381,10 @@ half3 FairyToonRim(FairyToonSurface s, FairyToonLight l, half3 col)
     rimColor.rgb = lerp(rimColor.rgb, rimColor.rgb * s.emissionAlbedo, _RimMainStrength);
 
     float3 N = lerp(s.origN, s.N, _RimNormalStrength);
+    #if defined(_FT_STOCKING_ROLL)
+        if (s.rollBunchMask > 0.001)
+            N = SafeNormalize(lerp(N, s.origN, saturate(s.rollBunchMask * 0.88)));
+    #endif
     float nvabs = abs(dot(N, s.V));
     float lnRaw = dot(l.L, N) * 0.5 + 0.5;
     float lnDir = saturate((lnRaw + _RimDirRange) / (1.0 + _RimDirRange));
@@ -457,6 +466,9 @@ half3 FairyToonMatCap(FairyToonSurface s, FairyToonLight l, half3 col)
     half tearGloss = 1.0;
     #if defined(_FT_STOCKING_TEAR)
         tearGloss = lerp(1.0, 0.50, s.tearRunMask);
+    #endif
+    #if defined(_FT_STOCKING_ROLL)
+        tearGloss *= s.rollGlossMult;
     #endif
     if (_UseMatCap > 0.5)
     {
@@ -549,6 +561,9 @@ half3 FairyToonReflection(FairyToonSurface s, FairyToonLight l, half3 col)
     half4 reflectionColor = _ReflectionColor * SAMPLE_TEXTURE2D(_ReflectionColorTex, sampler_MainTex, s.uvMain * _ReflectionColorTex_ST.xy + _ReflectionColorTex_ST.zw);
     #if defined(_FT_STOCKING_TEAR)
         reflectionColor.a *= lerp(1.0, 0.50, s.tearRunMask);
+    #endif
+    #if defined(_FT_STOCKING_ROLL)
+        reflectionColor.a *= s.rollGlossMult;
     #endif
 
     if (_ApplySpecular > 0.5)

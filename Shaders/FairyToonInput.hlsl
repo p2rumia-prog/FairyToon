@@ -140,6 +140,15 @@ CBUFFER_START(UnityPerMaterial)
     float4 _TearRun6;
     float4 _TearRun7;
 
+    // Stocking wardrobe interaction (FairyToon; gated by _FT_STOCKING_PULL / _FT_STOCKING_ROLL, identical buffer across passes)
+    half   _UseStockingPull;
+    float4 _PullOriginWS;
+    float4 _PullDeltaWS;
+    half   _UseStockingRoll;
+    half   _StockingRollUVMode;
+    float4 _RollDownParams;
+    float4 _RollFallbackBounds;
+
     // Normal map
     float4 _BumpMap_ST;
     half   _BumpScale;
@@ -633,7 +642,8 @@ SAMPLER(sampler_ft_linear_clamp);
 #if (defined(FAIRYTOON_PASS_FORWARD) && \
      (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV) || defined(_FT_REFLECTION_UV))) || \
     defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV)) || \
-    (defined(_FT_STOCKING_TEAR) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE)))
+    (defined(_FT_STOCKING_TEAR) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE))) || \
+    (defined(_FT_STOCKING_ROLL) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE)))
     #define FT_LAYER_EXTRA_UVS
     #define FT_LAYER_ATTRIBUTES \
         float2 uv1 : TEXCOORD1; \
@@ -739,6 +749,9 @@ bool FairyToonNeedsDissolvePosition()
     #if defined(_FT_MAIN_LAYERS) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_SHELL)
         needed = needed || (_UseMain2ndTex > 0.5 && round(_Main2ndDissolveParams.x) == 3.0)
                         || (_UseMain3rdTex > 0.5 && round(_Main3rdDissolveParams.x) == 3.0);
+    #endif
+    #if defined(_FT_STOCKING_ROLL) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_SHELL)
+        needed = needed || (_StockingRollUVMode < 0.5 && (_RollDownParams.x < 1.02 || _RollDownParams.y < 1.02));
     #endif
     return needed;
 }

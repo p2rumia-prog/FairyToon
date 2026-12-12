@@ -1135,6 +1135,10 @@ namespace NW.FairyToon.Editor
             Add("p:_StockingTearNoiseTex", "Tear Ladder Weave (R rib, G weft, B height, A reach)", "伝線・横糸ウィーブ（R 縦リブ、G 横糸、B 高さ、A 伝線長）", "抽丝横纬织纹（R 竖肋、G 横纬、B 高度、A 抽丝长度）");
             Add("p:_StockingTearUVMode", "Tear UV Mode", "破れ UV モード", "撕裂 UV 通道");
             Add("p:_UseStockingTear", "Stocking Tear", "ストッキング破れ", "丝袜战斗撕裂");
+            Add("p:_UseStockingPull", "Stocking Pinch Pull", "ストッキングつまみ引っ張り", "丝袜捏拉交互");
+            Add("p:_UseStockingRoll", "Stocking Roll Down", "ストッキング捲り下ろし", "丝袜卷褪交互");
+            Add("p:_StockingRollUVMode", "Roll UV Mode", "捲り UV モード", "卷褪 UV 通道");
+            Add("ObjectHeight", "Object Height", "オブジェクト高さ", "物体高度");
             Add("p:_SkinLUT", "Skin Shadow LUT (32 slices of 32 x 32)", "肌の影 LUT（32×32 が 32 枚）", "皮肤阴影 LUT（32 张 32×32）");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_SmoothnessTex_UVMode", "Smoothness UV Mode", "滑らかさ UV モード", "平滑度 UV 通道");

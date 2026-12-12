@@ -129,7 +129,7 @@ for (const [variant] of specialVariants) test(variant + ' exposes the parity-fix
     const renderDefaults = new Set(['_TransparentMode', '_Cull', '_ZWrite', '_SrcBlend', '_DstBlend',
         '_SrcBlendAlpha', '_DstBlendAlpha', '_AlphaToMask']);
     for (const [name, value] of current) {
-        if (/^_(?:UseWet|Wet|UseStockingTear|StockingTear|Tear)/.test(name)) continue; // First wetness & stocking-tear passes are main/TwoPass-only.
+        if (/^_(?:UseWet|Wet|UseStockingTear|StockingTear|Tear|UseStockingPull|PullOriginWS|PullDeltaWS|UseStockingRoll|StockingRoll|RollDownParams|RollFallbackBounds)/.test(name)) continue; // First wetness & stocking passes are main/TwoPass-only.
         assert.ok(actual.has(name), variant + ' missing ' + name);
         assert.equal(actual.get(name).type, value.type, name + ' type');
         if (!renderDefaults.has(name)) assert.equal(actual.get(name).value, value.value, name + ' default');
@@ -4068,4 +4068,29 @@ test('stocking tear clips before sheer/wet in Forward and identically in TwoPass
     assert.match(shader, /Name "Forward"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
     assert.match(tear, /UNITY_BRANCH if \(_TearCount < 0\.5\)/, 'Early-out when pristine');
     assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_TEAR", On\(material, "_UseStockingTear"\)\);/);
+});
+
+test('stocking wardrobe pull & roll synchronize PrePass and Forward vertex/clip before sheer and wet', () => {
+    const passes = read('Shaders/FairyToonPasses.hlsl');
+    const interact = read('Shaders/FairyToonStockingInteract.hlsl');
+    const twoPass = read('Shaders/FairyToonTwoPassTransparent.shader');
+    const forwardVert = hlslBody(passes, 'FairyToonForwardVertex');
+    const depthVert = hlslBody(passes, 'FairyToonDepthVertex');
+    const forwardSurface = hlslBody(passes, 'FairyToonForwardSurface');
+    const preFrag = hlslBody(passes, 'FairyToonTwoPassPreFragment');
+    assert.ok(forwardVert.includes('FairyToonApplyStockingRollVertex(') && depthVert.includes('FairyToonApplyStockingRollVertex('), 'Roll vertex deformation runs in both PrePass and Forward');
+    assert.ok(forwardVert.includes('FairyToonApplyStockingPullVertex(') && depthVert.includes('FairyToonApplyStockingPullVertex('), 'Pull vertex deformation runs in both PrePass and Forward');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingRoll(') >= 0, 'Forward evaluates stocking roll');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingRoll(') < forwardSurface.indexOf('if (_SheerAmount > 0.0)'), 'Roll clips before Sheer Fresnel');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingRoll(') < forwardSurface.indexOf('FairyToonApplyWet('), 'Roll clips before Wetness');
+    assert.ok(forwardSurface.includes('FairyToonEvaluateStockingPullThinning('), 'Forward thins sheer alpha under pull stretch');
+    assert.ok(preFrag.includes('FairyToonStockingRollClipOnly('), 'TwoPass PrePass clips rolled bare leg before writing depth');
+    assert.match(twoPass, /Name "PrePass"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL/);
+    assert.match(twoPass, /Name "PrePass"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_ROLL/);
+    assert.match(twoPass, /Name "Forward"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL/);
+    assert.match(twoPass, /Name "Forward"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_ROLL/);
+    assert.match(interact, /UNITY_BRANCH if \(radius <= 1e-4 \|\| stretch01 <= 1e-4\)/, 'Pull early-out at rest');
+    assert.match(interact, /UNITY_BRANCH if \(!FairyToonIsStockingRollActive\(\)\)/, 'Roll early-out at rest');
+    assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_PULL", On\(material, "_UseStockingPull"\)\);/);
+    assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_ROLL", On\(material, "_UseStockingRoll"\)\);/);
 });

@@ -334,6 +334,8 @@ namespace NW.FairyToon.Editor
             SetKeyword(material, "_FT_EF_IRIS", On(material, "_EFIris"));
             SetKeyword(material, "_FT_WET", On(material, "_UseWet"));
             SetKeyword(material, "_FT_STOCKING_TEAR", On(material, "_UseStockingTear"));
+            SetKeyword(material, "_FT_STOCKING_PULL", On(material, "_UseStockingPull"));
+            SetKeyword(material, "_FT_STOCKING_ROLL", On(material, "_UseStockingRoll"));
             int part = endfield ? Mathf.RoundToInt(Get(material, "_EFPart")) : PartCloth;
             SetKeyword(material, "_FT_EF_SKIN", part == PartSkin);
             SetKeyword(material, "_FT_EF_FACE", part == PartFace);

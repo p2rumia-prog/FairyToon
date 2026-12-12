@@ -2295,6 +2295,16 @@ namespace NW.FairyToon.Editor
                         if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
                     }
                 }
+                if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
+                var rollProp = Prop("_UseStockingRoll");
+                if (rollProp != null)
+                {
+                    P("_UseStockingRoll");
+                    if (Number(rollProp) > 0.5f || rollProp.hasMixedValue)
+                    {
+                        if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
+                    }
+                }
             }
             EndSection();
         }

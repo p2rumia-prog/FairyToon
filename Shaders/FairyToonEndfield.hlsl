@@ -377,6 +377,9 @@ half FairyToonEFContactAO(FairyToonSurface s, float3 geomN)
 half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
 {
     FairyToonEndfieldSurface e = FairyToonEFGetSurface(s);
+    #if defined(_FT_STOCKING_ROLL)
+        e.ao *= s.rollAO;
+    #endif
     float4 character = _FT_EFLighting.w > 0.5 ? _FT_EFLighting : float4(1.0, 0.0, 0.0, 0.0);
     half day = character.x;
     #if defined(_FT_EF_HAIR)
@@ -633,6 +636,9 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
     #if defined(_FT_STOCKING_TEAR)
         sheerGlossComp *= lerp(1.0, 0.52, s.tearRunMask);
     #endif
+    #if defined(_FT_STOCKING_ROLL)
+        sheerGlossComp *= s.rollGlossMult;
+    #endif
     half3 specLight = lerp(ambient + topLight, lightColor + topLight, day);
     col += min(max(D * vis - 6e-5, 0.0), 20.0) * F * specWeight * specLight * _EFSpecular * sheerGlossComp;
     #if !defined(_FT_EF_SKIN)
@@ -785,8 +791,13 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
     // With Depth Edge Rim, both rims keep to the true outline instead of every surface that turns away from the camera
     // (FairyToonEFDepthEdge); cameras without a depth texture keep the N.V shape.
     half rimMask = min(e.ao, max(sceneLit, 1.0 - day));
-    half fresnelRim = smoothstep(0.8 - 0.6 * _EFRimWidth, 0.9 - 0.4 * _EFRimWidth, 1.0 - NoV);
-    half lightRimEdge = smoothstep(0.0, 1.0, saturate(5.0 * (0.4 - NoV)));
+    float rimNoV = NoV;
+    #if defined(_FT_STOCKING_ROLL)
+        if (s.rollBunchMask > 0.001)
+            rimNoV = lerp(NoV, saturate(dot(s.origN, s.V)), saturate(s.rollBunchMask * 0.90));
+    #endif
+    half fresnelRim = smoothstep(0.8 - 0.6 * _EFRimWidth, 0.9 - 0.4 * _EFRimWidth, 1.0 - rimNoV);
+    half lightRimEdge = smoothstep(0.0, 1.0, saturate(5.0 * (0.4 - rimNoV)));
     half depthBlend = _EFRimDepth * saturate(_FT_DepthRim.x) * (1.0 - eye);
     UNITY_BRANCH if (depthBlend > 0.0)
     {
