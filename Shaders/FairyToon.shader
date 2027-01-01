@@ -255,8 +255,6 @@ Shader "FairyToon"
         _EFHairRootLift ("Root Lift (m above the hair centre)", Range(0, 0.3)) = 0
         _EFHairStrandBreakup ("Strand Breakup", Range(0, 2)) = 0
         _EFHairStrandBlur ("Breakup Blur (mip levels)", Range(1, 6)) = 3
-        _EFHairStrandLines ("Strand Lines", Range(0, 0.5)) = 0
-        _EFHairStrandFreq ("Strand Lines Density (per UV unit)", Range(20, 2000)) = 400
         _EFHairRootColor ("Root Colour (multiplier)", Color) = (0.75, 0.58, 0.47, 1)
 
         // Wetness (FairyToon; shared character state, off by default)
@@ -284,6 +282,44 @@ Shader "FairyToon"
         _SheerNormalStrength ("Sheer Normal Strength", Range(0, 1)) = 1
         _SheerRimAlpha ("Sheer Rim Alpha", Range(0, 1)) = 0
         _SheerUnattenuatedGloss ("Sheer Gloss Compensation", Range(0, 1)) = 0
+
+        // Stocking combat tear (FairyToon; pure MPB runtime tear cutouts, curled rims, and vertical runs)
+        [Toggle(_FT_STOCKING_TEAR)] _UseStockingTear ("Stocking Tear", Int) = 0
+        [Enum(UV0, 0, UV1, 1)] _StockingTearUVMode ("Tear UV Mode", Int) = 0
+        [NoScaleOffset] _StockingTearAtlasTex ("Tear Physics Atlas (2x2 RGBA)", 2D) = "white" {}
+        [NoScaleOffset] _StockingTearNoiseTex ("Tear Ladder Weave (R rib, G weft, B height, A reach)", 2D) = "gray" {}
+        [HideInInspector] _TearCount ("Tear Count", Float) = 0
+        [HideInInspector] _TearSpot0 ("Tear Spot 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot1 ("Tear Spot 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot2 ("Tear Spot 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot3 ("Tear Spot 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot4 ("Tear Spot 4", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot5 ("Tear Spot 5", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot6 ("Tear Spot 6", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearSpot7 ("Tear Spot 7", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun0 ("Tear Run 0", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun1 ("Tear Run 1", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun2 ("Tear Run 2", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun3 ("Tear Run 3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun4 ("Tear Run 4", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun5 ("Tear Run 5", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun6 ("Tear Run 6", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _TearRun7 ("Tear Run 7", Vector) = (0, 0, 0, 0)
+
+        // Stocking wardrobe interaction (FairyToon; pure MPB runtime pinch-pull & roll-down, zero cost at rest)
+        [Toggle(_FT_STOCKING_PULL)] _UseStockingPull ("Stocking Pinch Pull", Int) = 0
+        [HideInInspector] _PullOriginWS ("Pull Origin WS (xyz) / Radius (w)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PullDeltaWS ("Pull Delta WS (xyz) / Stretch01 (w)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PrevPullOriginWS ("Previous Pull Origin WS (xyz) / Radius (w)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PrevPullDeltaWS ("Previous Pull Delta WS (xyz) / Stretch01 (w)", Vector) = (0, 0, 0, 0)
+        [Toggle(_FT_STOCKING_ROLL)] _UseStockingRoll ("Stocking Roll Down", Int) = 0
+        [Enum(ObjectHeight, 0, UV1, 1)] _StockingRollUVMode ("Roll UV Mode", Int) = 1
+        [HideInInspector] _PrevStockingRollUVMode ("Previous Roll UV Mode", Float) = 1
+        [HideInInspector] _StockingHistoryValid ("Stocking History Valid", Float) = 0
+        [HideInInspector] _RollDownParams ("Roll LeftV (x), RightV (y), CrotchSplitV (z), MaxBunchMeters (w)", Vector) = (1.05, 1.05, 0.69, 0.0045)
+        [HideInInspector] _RollFallbackBounds ("Fallback MinY (x), MaxY (y), SplitX (z), Active (w)", Vector) = (0.0, 0.90, 0.0, 0.0)
+        [HideInInspector] _PrevRollDownParams ("Previous Roll LeftV (x), RightV (y), CrotchSplitV (z), MaxBunchMeters (w)", Vector) = (1.05, 1.05, 0.69, 0.0045)
+        [HideInInspector] _PrevRollFallbackBounds ("Previous Fallback MinY (x), MaxY (y), SplitX (z), Active (w)", Vector) = (0.0, 0.90, 0.0, 0.0)
 
         // Normal Map
         [Toggle(_NORMALMAP)] _UseBumpMap ("Normal Map", Int) = 0
@@ -586,6 +622,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _FT_EMISSION
             #pragma shader_feature_local_fragment _FT_ENDFIELD
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma shader_feature_local_fragment _ _FT_EF_SKIN _FT_EF_FACE _FT_EF_HAIR _FT_EF_EYE
             #pragma shader_feature_local _ _FT_EF_IRIS
 
@@ -635,6 +674,9 @@ Shader "FairyToon"
             #pragma fragment FairyToonOutlineFragment
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
 
             #pragma shader_feature_local _FT_OUTLINE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -663,6 +705,9 @@ Shader "FairyToon"
             #pragma vertex FairyToonShadowVertex
             #pragma fragment FairyToonShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
 
@@ -686,6 +731,9 @@ Shader "FairyToon"
             #pragma vertex FairyToonCharShadowVertex
             #pragma fragment FairyToonCharShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_CHARSHADOW
@@ -710,6 +758,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_DEPTH
@@ -731,6 +782,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_DEPTH
@@ -751,6 +805,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonDepthNormalsFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local _ _FT_NORMAL2ND _FT_NORMAL2ND_UV
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
@@ -777,6 +834,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonMotionFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma shader_feature_local _FT_OUTLINE
             #pragma multi_compile_instancing
 
@@ -808,6 +868,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonSeeThroughMaskFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #include "FairyToonSeeThrough.hlsl"
@@ -838,6 +901,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonFakeShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_FAKESHADOW
@@ -867,6 +933,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonSeeThroughEarlyZFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_SEETHROUGH_EARLYZ
@@ -909,6 +978,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _FT_EMISSION
             #pragma shader_feature_local_fragment _FT_ENDFIELD
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma shader_feature_local_fragment _ _FT_EF_SKIN _FT_EF_FACE _FT_EF_HAIR _FT_EF_EYE
             #pragma shader_feature_local _ _FT_EF_IRIS
 

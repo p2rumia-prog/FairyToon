@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
@@ -202,7 +203,6 @@ namespace NW.FairyToon
 
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
             {
-                var resources = frameData.Get<UniversalResourceData>();
                 var renderingData = frameData.Get<UniversalRenderingData>();
                 var cameraData = frameData.Get<UniversalCameraData>();
                 var lightData = frameData.Get<UniversalLightData>();
@@ -211,15 +211,19 @@ namespace NW.FairyToon
                 var filtering = new FilteringSettings(RenderQueueRange.opaque, LayerMask);
                 var rendererList = new RendererListParams(renderingData.cullResults, drawing, filtering);
 
-                // (the camera depth's size and format, single-sampled so shaders can read it as a plain texture)
-                var desc = renderGraph.GetTextureDesc(resources.activeDepthTexture);
-                desc.name = "_FT_CharacterDepth";
-                desc.msaaSamples = MSAASamples.None;
-                desc.bindTextureMS = false;
-                desc.clearBuffer = false;
-                desc.filterMode = FilterMode.Point;
-                desc.wrapMode = TextureWrapMode.Clamp;
-                var texture = renderGraph.CreateTexture(desc);
+                // Build from cameraTargetDescriptor rather than GetTextureDesc(resources.activeDepthTexture): cameras
+                // rendering directly to the backbuffer or an offscreen RT without intermediate attachments bind imported
+                // backBufferDepth, which has no RenderGraph TextureDesc.
+                var rtDesc = cameraData.cameraTargetDescriptor;
+                rtDesc.msaaSamples = 1;
+                rtDesc.bindMS = false;
+                rtDesc.useMipMap = false;
+                rtDesc.autoGenerateMips = false;
+                rtDesc.graphicsFormat = GraphicsFormat.None;
+                if (rtDesc.depthStencilFormat == GraphicsFormat.None)
+                    rtDesc.depthStencilFormat = SystemInfo.GetGraphicsFormat(DefaultFormat.DepthStencil);
+                var texture = UniversalRenderer.CreateRenderGraphTexture(renderGraph, rtDesc, "_FT_CharacterDepth", false,
+                    FilterMode.Point, TextureWrapMode.Clamp);
 
                 using (var builder = renderGraph.AddRasterRenderPass<PassData>(passName, out var data, profilingSampler))
                 {

@@ -22,14 +22,6 @@ struct FairyToonEndfieldSurface
 };
 
 float3 FairyToonEFNormalize(float3 v) { return v * rsqrt(max(dot(v, v), 1e-8)); }
-
-// 1D value noise in 0..1 (hashed lattice values, smoothstep between them), for the hair strand lines.
-float FairyToonEFHash1D(float x) { return frac(sin(x * 127.1) * 43758.5453); }
-float FairyToonEFNoise1D(float x)
-{
-    float i = floor(x), f = frac(x);
-    return lerp(FairyToonEFHash1D(i), FairyToonEFHash1D(i + 1.0), f * f * (3.0 - 2.0 * f));
-}
 float2 FairyToonEFNormalize(float2 v) { return v * rsqrt(max(dot(v, v), 1e-8)); }
 
 // Keeps the luminance, pushes the colour away from grey (the sources' "DesatBoost").
@@ -385,6 +377,9 @@ half FairyToonEFContactAO(FairyToonSurface s, float3 geomN)
 half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
 {
     FairyToonEndfieldSurface e = FairyToonEFGetSurface(s);
+    #if defined(_FT_STOCKING_ROLL)
+        e.ao *= s.rollAO;
+    #endif
     float4 character = _FT_EFLighting.w > 0.5 ? _FT_EFLighting : float4(1.0, 0.0, 0.0, 0.0);
     half day = character.x;
     #if defined(_FT_EF_HAIR)
@@ -527,25 +522,6 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
             half strand = clamp(pow(max(detailLuma, 1e-3) / max(blurLuma, 1e-3), _EFHairStrandBreakup), 0.6, 1.4);
             diffuseLit *= strand;
         }
-        // Strand lines: for hair painted as broad soft locks with no strands to push, a fine stripe noise in UV that
-        // runs along the strands. The strand direction (down the head) is mapped into UV through the screen derivatives
-        // and snapped to U or V, so the stripes hold still on UV strips laid out along an axis (the common hair-atlas
-        // layout); tied to the UVs, they move with the hair. Faded out where the stripes get finer than a pixel.
-        UNITY_BRANCH if (_EFHairStrandLines > 0.0)
-        {
-            float3 dpx = ddx(s.positionWS), dpy = ddy(s.positionWS);
-            float2 duvx = ddx(s.uvMain), duvy = ddy(s.uvMain);
-            float a11 = dot(dpx, dpx), a12 = dot(dpx, dpy), a22 = dot(dpy, dpy);
-            float det = a11 * a22 - a12 * a12;
-            float3 down = -headUp;
-            float sa = (dot(down, dpx) * a22 - dot(down, dpy) * a12) / max(det, 1e-20);
-            float sb = (a11 * dot(down, dpy) - a12 * dot(down, dpx)) / max(det, 1e-20);
-            float2 uvDir = sa * duvx + sb * duvy;
-            float across = (abs(uvDir.x) > abs(uvDir.y) ? s.uvMain.y : s.uvMain.x) * _EFHairStrandFreq;
-            float noise = 0.65 * FairyToonEFNoise1D(across) + 0.35 * FairyToonEFNoise1D(across * 2.7 + 17.0);
-            half fade = saturate(1.5 - fwidth(across)) * (det > 1e-20 ? 1.0 : 0.0);
-            diffuseLit *= 1.0 + _EFHairStrandLines * fade * (noise - 0.5) * 2.0;
-        }
     #endif
     #if defined(_FT_EF_SKIN) || defined(_FT_EF_FACE)
         // Fake SSS: a warm tint towards grazing angles; on the face only where it turns away from the camera.
@@ -656,6 +632,12 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
             half invAlpha = s.alpha > 1e-4 ? min(1.0 / max(s.alpha, 0.12), 8.0) : 1.0;
             sheerGlossComp = lerp(1.0, invAlpha, _SheerUnattenuatedGloss);
         }
+    #endif
+    #if defined(_FT_STOCKING_TEAR)
+        sheerGlossComp *= lerp(1.0, 0.52, s.tearRunMask);
+    #endif
+    #if defined(_FT_STOCKING_ROLL)
+        sheerGlossComp *= s.rollGlossMult;
     #endif
     half3 specLight = lerp(ambient + topLight, lightColor + topLight, day);
     col += min(max(D * vis - 6e-5, 0.0), 20.0) * F * specWeight * specLight * _EFSpecular * sheerGlossComp;
@@ -809,8 +791,13 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
     // With Depth Edge Rim, both rims keep to the true outline instead of every surface that turns away from the camera
     // (FairyToonEFDepthEdge); cameras without a depth texture keep the N.V shape.
     half rimMask = min(e.ao, max(sceneLit, 1.0 - day));
-    half fresnelRim = smoothstep(0.8 - 0.6 * _EFRimWidth, 0.9 - 0.4 * _EFRimWidth, 1.0 - NoV);
-    half lightRimEdge = smoothstep(0.0, 1.0, saturate(5.0 * (0.4 - NoV)));
+    float rimNoV = NoV;
+    #if defined(_FT_STOCKING_ROLL)
+        if (s.rollBunchMask > 0.001)
+            rimNoV = lerp(NoV, saturate(dot(s.origN, s.V)), saturate(s.rollBunchMask * 0.90));
+    #endif
+    half fresnelRim = smoothstep(0.8 - 0.6 * _EFRimWidth, 0.9 - 0.4 * _EFRimWidth, 1.0 - rimNoV);
+    half lightRimEdge = smoothstep(0.0, 1.0, saturate(5.0 * (0.4 - rimNoV)));
     half depthBlend = _EFRimDepth * saturate(_FT_DepthRim.x) * (1.0 - eye);
     UNITY_BRANCH if (depthBlend > 0.0)
     {
@@ -821,12 +808,18 @@ half3 FairyToonEndfieldShade(FairyToonSurface s, inout FairyToonLight l)
     fresnelRim *= 1.0 - eye;
     #if defined(_FT_EF_FACE)
         fresnelRim *= SAMPLE_TEXTURE2D(_RimColorTex, sampler_MainTex, s.uvMain * _RimColorTex_ST.xy + _RimColorTex_ST.zw).r * saturate(dot(UNITY_MATRIX_V[0].xyz, N));
+    #elif !defined(_FT_EF_EYE)
+        half rimDirDay = smoothstep(-0.22, 0.30, dot(N, L));
+        half rimDirNight = lerp(0.08, 1.0, smoothstep(-0.10, 0.45, N.y));
+        fresnelRim *= lerp(rimDirNight, rimDirDay, day);
     #endif
-    col += fresnelRim * rimMask * _EFRimStrength * _EFRimColor.rgb * lerp(0.25, diffuseLit, _EFRimAlbedo) * mainSum;
+    half3 rimSurface = lerp(0.42, diffuseLit, _EFRimAlbedo);
+    half3 rimLight = max(mainSum, lerp(half3(0.58, 0.68, 0.88), half3(0.0, 0.0, 0.0), day));
+    col += fresnelRim * rimMask * _EFRimStrength * _EFRimColor.rgb * rimSurface * rimLight;
     #if !defined(_FT_EF_FACE) && !defined(_FT_EF_EYE)
         half x = dot(FairyToonEFNormalize(N.xz), lightXZ);
         half lightRim = saturate(0.5 + x - 0.5 * x * x) * lightRimEdge;
-        col += lightRim * rimMask * day * _EFLightRim * diffuseLit * lightColor;
+        col += lightRim * rimMask * day * _EFLightRim * rimSurface * lightColor;
     #endif
 
     col = FairyToonEFSmallLights(col, s, N, diffuseLit, lit * sceneLit, e.ao, eye);

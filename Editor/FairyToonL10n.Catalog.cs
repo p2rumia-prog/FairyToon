@@ -374,7 +374,6 @@ namespace NW.FairyToon.Editor
             Add("Top Cut", "Top Cut", "上部カット", "顶部裁切");
             Add("Colour (A: 0 hair colour, 1 this colour)", "Colour (A: 0 hair colour, 1 this colour)", "色（A: 0 は髪色、1 はこの色）", "颜色（A：0 为发色，1 为此颜色）");
             Add("Blur (mip levels)", "Blur (mip levels)", "ぼかし（ミップ段数）", "模糊（mip 级数）");
-            Add("Density (per UV unit)", "Density (per UV unit)", "密度（UV 単位あたり）", "密度（每 UV 单位）");
             Add("Lift (m)", "Lift (m)", "持ち上げ（m）", "抬起（米）");
             Add("Inner (m)", "Inner (m)", "内側（m）", "内侧（米）");
             Add("Outer (m)", "Outer (m)", "外側（m）", "外侧（米）");
@@ -590,6 +589,7 @@ namespace NW.FairyToon.Editor
             Add("p:_BacklightBackfaceMask", "Backface Mask", "裏面で無効化", "背面蒙版");
             Add("p:_UseReflection", "Reflection", "反射", "反射");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
+            Add("p:_SmoothnessTex_UVMode", "Smoothness UV Mode", "滑らかさ UV モード", "平滑度 UV 通道");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_Metallic", "Metallic", "金属度", "金属度");
             Add("p:_MetallicGlossMap", "Metallic", "金属度", "金属度");
@@ -757,8 +757,6 @@ namespace NW.FairyToon.Editor
             Add("p:_EFHairSpecular2", "Secondary Strength", "サブの強さ", "次层强度");
             Add("p:_EFHairStrandBlur", "Breakup Blur (mip levels)", "途切れのぼかし（ミップ段数）", "断裂模糊（mip 级数）");
             Add("p:_EFHairStrandBreakup", "Strand Breakup", "ストランドの途切れ", "发丝断裂");
-            Add("p:_EFHairStrandFreq", "Strand Lines Density (per UV unit)", "ストランド線の密度（UV 単位あたり）", "发丝线密度（每 UV 单位）");
-            Add("p:_EFHairStrandLines", "Strand Lines", "ストランドの線", "发丝线条");
             Add("p:_EFHairTopCut", "Primary Top Cut", "メインの上部カット", "主层顶部裁切");
             Add("p:_EFIris", "3D Iris", "3D 虹彩", "3D 虹膜");
             Add("p:_EFIrisCenterL", "Iris Centre L", "左の虹彩中心", "左虹膜中心");
@@ -1132,6 +1130,14 @@ namespace NW.FairyToon.Editor
             Add("p:_SheerPower", "Sheer Edge Falloff", "シアーの端の減衰", "薄纱边缘衰减");
             Add("p:_SheerRimAlpha", "Sheer Rim Alpha", "シアーの輪郭アルファ", "薄纱轮廓 Alpha");
             Add("p:_SheerUnattenuatedGloss", "Sheer Gloss Compensation", "シアーの光沢補正", "薄纱光泽防衰减");
+            Add("p:_StockingTearAtlasTex", "Tear Physics Atlas (2x2 RGBA)", "破れ物理アトラス（2×2 RGBA）", "撕裂物理图集（2×2 RGBA）");
+            Add("p:_StockingTearNoiseTex", "Tear Ladder Weave (R rib, G weft, B height, A reach)", "伝線・横糸ウィーブ（R 縦リブ、G 横糸、B 高さ、A 伝線長）", "抽丝横纬织纹（R 竖肋、G 横纬、B 高度、A 抽丝长度）");
+            Add("p:_StockingTearUVMode", "Tear UV Mode", "破れ UV モード", "撕裂 UV 通道");
+            Add("p:_UseStockingTear", "Stocking Tear", "ストッキング破れ", "丝袜战斗撕裂");
+            Add("p:_UseStockingPull", "Stocking Pinch Pull", "ストッキングつまみ引っ張り", "丝袜捏拉交互");
+            Add("p:_UseStockingRoll", "Stocking Roll Down", "ストッキング捲り下ろし", "丝袜卷褪交互");
+            Add("p:_StockingRollUVMode", "Roll UV Mode", "捲り UV モード", "卷褪 UV 通道");
+            Add("ObjectHeight", "Object Height", "オブジェクト高さ", "物体高度");
             Add("p:_SkinLUT", "Skin Shadow LUT (32 slices of 32 x 32)", "肌の影 LUT（32×32 が 32 枚）", "皮肤阴影 LUT（32 张 32×32）");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");

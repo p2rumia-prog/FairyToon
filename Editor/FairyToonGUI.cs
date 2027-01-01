@@ -650,7 +650,7 @@ namespace NW.FairyToon.Editor
             bool open = LayoutChoice(key, stored);
             var versionStyle = new GUIStyle(EditorStyles.label) { fontStyle = FontStyle.Bold };
             Rect position = EditorGUILayout.GetControlRect();
-            EditorGUI.LabelField(position, "FairyToon 0.2.3", versionStyle);
+            EditorGUI.LabelField(position, "FairyToon 0.7.0", versionStyle);
             bool nextVersion = EditorGUI.Foldout(position, open, GUIContent.none, true);
             if (nextVersion != stored) EditorPrefs.SetBool(key, nextVersion);
             if (!open) return;
@@ -846,6 +846,7 @@ namespace NW.FairyToon.Editor
         private bool RowVisible(string name, string shown, string tooltip = null)
         {
             if (!Searching) return true;
+            if (!string.IsNullOrEmpty(name) && name[0] == '_' && Prop(name) == null) return false;
             if (!string.IsNullOrEmpty(name) && HitIgnore(name)) return true;
             if (!string.IsNullOrEmpty(shown) && (HitIgnore(shown) || HitIgnore(FairyToonL10n.Text(shown)))) return true;
             if (!string.IsNullOrEmpty(tooltip) && (HitIgnore(tooltip) || HitIgnore(FairyToonL10n.Text(tooltip)))) return true;
@@ -1981,7 +1982,7 @@ namespace NW.FairyToon.Editor
         private void Endfield()
         {
 
-            if (!IrisMatches() && !SearchAllows("|ft.Tiling", "|ft.Offset", "_EFPart", "_EFEyeLight", "_SkinLUT", "_EFSSSColor", "_EFSSSStrength", "_ShadowStrengthMask", "_EFFaceSDFScale", "_RimColorTex", "_EFEyeMask", "_EFFaceHighlight", "_EFFaceHighlightColor", "_EFFaceHighlightShift", "_PBRMap", "_EFMetallic", "_EFSmoothness", "_EFReflectivity", "_EFOcclusion", "_EFCurvature", "_EFCurvatureScale", "_EFFabricSheen", "_DiffuseRamp", "_ShadowBorder", "_ShadowBlur", "_EFShadowDarkness", "_EFShadowDarker", "_EFShadowSaturation", "_EFBacklight", "_CharShadowReceive", "_ShadowReceive", "_BackfaceForceShadow", "_SSAOStrength", "_SSAOLitStrength", "_SSAOMask", "_EFMultiBounceAO", "_EFContactAO", "_EFContactAORadius", "_EFContactAOBias", "_HairMask", "_SpecRamp", "_EFHairCentre", "_EFHairBandOffset", "_EFHairLightFollow", "_EFHairFlatten", "_EFHairShift", "_EFHairExponent", "_EFHairSpecular", "_EFHairTopCut", "_EFHairShift2", "_EFHairExponent2", "_EFHairSpecular2", "_EFHairColor2", "_EFHairJitter", "_EFHairHalo", "_EFHairStrandBreakup", "_EFHairStrandBlur", "_EFHairStrandLines", "_EFHairStrandFreq", "_EFHairRootAO", "_EFHairRootLift", "_EFHairRootInner", "_EFHairRootOuter", "_EFHairRootColor", "_EFSpecular", "_EFSpecRampFresnel", "_EFEnvironment", "_EFEnvContrast", "_EFMetalGrazingColor", "_EFClearcoat", "_EFClearcoatSmoothness", "_GSAAStrength", "_ReflectionCubeTex", "_ReflectionCubeOverride", "_EFRimColor", "_EFRimStrength", "_EFRimWidth", "_EFRimAlbedo", "_EFLightRim", "_EFRimDepth", "_EFRimDepthWidth", "_EFRimDepthGap", "_EFEyeOverlay", "_EFEyeShadowColor", "_EFEyeScatterColor", "_EFIris", "_EFIrisDepth", "_EFPupilLayer", "_EFPupilDepth", "_EFIrisRefraction", "_EFIrisScale", "_EFIrisRim", "_EFIrisEdgeFade", "_EFIrisVertical", "_EFIrisMaxShift", "_EFIrisEdge", "_EFIrisEdgeSoftness", "_EFIrisGaze", "_EFCorneaBulge", "_EFCorneaNormalRange", "_EFCorneaIOR", "_EFIrisSparkleTex", "_EFIrisSparkle", "_EFIrisGlowStrength", "_EFIrisSparkleScale", "_EFIrisGlowColor", "_EFIrisFrame", "_EFIrisWorldRadius", "_EFIrisDish", "_EFIrisCenterL", "_EFIrisCenterR", "_EFIrisRadius", "_EFPupil", "_EFPupilCenterL", "_EFPupilCenterR", "_EFPupilRadius", "_EFPupilYRatio", "_EFPupilScale", "_EFPupilOffset", "_SkinLUT|Shadow LUT (no LUT: Shadow Tone)", "_SkinLUT|Shadow LUT (no LUT: Shadow Tone)", "_ShadowStrengthMask|Face SDF (lilToon format)", "_RimColorTex|Rim Mask (R)", "_EFEyeMask|Eye Mask (R: shades as Eye)", "_EFFaceHighlight|Highlight (R: nose tip, lips)", "_EFFaceHighlightShift|Highlight View Shift", "_PBRMap|PBR Map (R metal, G refl., B AO, A smooth)", "_EFReflectivity|Reflectivity (F0 = 0.04 x value)", "_EFOcclusion|Occlusion (map B)", "_DiffuseRamp|Ramp (RGB hue, A lit weight)", "_ShadowBorder|Border (no ramp)", "_ShadowBlur|Blur (no ramp)", "_CharShadowReceive|Character Shadow", "_ShadowReceive|Receive Scene Shadow", "_SSAOStrength|Ambient Strength", "_SSAOLitStrength|Lit Strength", "_SSAOMask|Mask (white = SSAO on)", "_HairMask|Hair Mask (R highlight, G strand noise, B AO)", "_SpecRamp|Band Colour Ramp (U band strength, V side)", "_SkinLUT|Shadow LUT (optional: warm hair, as skin)", "_EFHairShift|Shift", "_EFHairExponent|Sharpness", "_EFHairSpecular|Strength", "_EFHairTopCut|Top Cut", "_EFHairShift2|Shift", "_EFHairExponent2|Sharpness", "_EFHairSpecular2|Strength", "_EFHairColor2|Colour (A: 0 hair colour, 1 this colour)", "_EFHairStrandBlur|Blur (mip levels)", "_EFHairStrandFreq|Density (per UV unit)", "_EFHairRootLift|Lift (m)", "_EFHairRootInner|Inner (m)", "_EFHairRootOuter|Outer (m)", "_EFHairRootColor|Colour", "_SpecRamp|Specular Ramp", "_GSAAStrength|GSAA (at least 0.15)", "_ReflectionCubeTex|Cubemap Fallback (x ambient)")) return;
+            if (!IrisMatches() && !SearchAllows("|ft.Tiling", "|ft.Offset", "_EFPart", "_EFEyeLight", "_SkinLUT", "_EFSSSColor", "_EFSSSStrength", "_ShadowStrengthMask", "_EFFaceSDFScale", "_RimColorTex", "_EFEyeMask", "_EFFaceHighlight", "_EFFaceHighlightColor", "_EFFaceHighlightShift", "_PBRMap", "_EFMetallic", "_EFSmoothness", "_EFReflectivity", "_EFOcclusion", "_EFCurvature", "_EFCurvatureScale", "_EFFabricSheen", "_DiffuseRamp", "_ShadowBorder", "_ShadowBlur", "_EFShadowDarkness", "_EFShadowDarker", "_EFShadowSaturation", "_EFBacklight", "_CharShadowReceive", "_ShadowReceive", "_BackfaceForceShadow", "_SSAOStrength", "_SSAOLitStrength", "_SSAOMask", "_EFMultiBounceAO", "_EFContactAO", "_EFContactAORadius", "_EFContactAOBias", "_HairMask", "_SpecRamp", "_EFHairCentre", "_EFHairBandOffset", "_EFHairLightFollow", "_EFHairFlatten", "_EFHairShift", "_EFHairExponent", "_EFHairSpecular", "_EFHairTopCut", "_EFHairShift2", "_EFHairExponent2", "_EFHairSpecular2", "_EFHairColor2", "_EFHairJitter", "_EFHairHalo", "_EFHairStrandBreakup", "_EFHairStrandBlur", "_EFHairRootAO", "_EFHairRootLift", "_EFHairRootInner", "_EFHairRootOuter", "_EFHairRootColor", "_EFSpecular", "_EFSpecRampFresnel", "_EFEnvironment", "_EFEnvContrast", "_EFMetalGrazingColor", "_EFClearcoat", "_EFClearcoatSmoothness", "_GSAAStrength", "_ReflectionCubeTex", "_ReflectionCubeOverride", "_EFRimColor", "_EFRimStrength", "_EFRimWidth", "_EFRimAlbedo", "_EFLightRim", "_EFRimDepth", "_EFRimDepthWidth", "_EFRimDepthGap", "_EFEyeOverlay", "_EFEyeShadowColor", "_EFEyeScatterColor", "_EFIris", "_EFIrisDepth", "_EFPupilLayer", "_EFPupilDepth", "_EFIrisRefraction", "_EFIrisScale", "_EFIrisRim", "_EFIrisEdgeFade", "_EFIrisVertical", "_EFIrisMaxShift", "_EFIrisEdge", "_EFIrisEdgeSoftness", "_EFIrisGaze", "_EFCorneaBulge", "_EFCorneaNormalRange", "_EFCorneaIOR", "_EFIrisSparkleTex", "_EFIrisSparkle", "_EFIrisGlowStrength", "_EFIrisSparkleScale", "_EFIrisGlowColor", "_EFIrisFrame", "_EFIrisWorldRadius", "_EFIrisDish", "_EFIrisCenterL", "_EFIrisCenterR", "_EFIrisRadius", "_EFPupil", "_EFPupilCenterL", "_EFPupilCenterR", "_EFPupilRadius", "_EFPupilYRatio", "_EFPupilScale", "_EFPupilOffset", "_SkinLUT|Shadow LUT (no LUT: Shadow Tone)", "_SkinLUT|Shadow LUT (no LUT: Shadow Tone)", "_ShadowStrengthMask|Face SDF (lilToon format)", "_RimColorTex|Rim Mask (R)", "_EFEyeMask|Eye Mask (R: shades as Eye)", "_EFFaceHighlight|Highlight (R: nose tip, lips)", "_EFFaceHighlightShift|Highlight View Shift", "_PBRMap|PBR Map (R metal, G refl., B AO, A smooth)", "_EFReflectivity|Reflectivity (F0 = 0.04 x value)", "_EFOcclusion|Occlusion (map B)", "_DiffuseRamp|Ramp (RGB hue, A lit weight)", "_ShadowBorder|Border (no ramp)", "_ShadowBlur|Blur (no ramp)", "_CharShadowReceive|Character Shadow", "_ShadowReceive|Receive Scene Shadow", "_SSAOStrength|Ambient Strength", "_SSAOLitStrength|Lit Strength", "_SSAOMask|Mask (white = SSAO on)", "_HairMask|Hair Mask (R highlight, G strand noise, B AO)", "_SpecRamp|Band Colour Ramp (U band strength, V side)", "_SkinLUT|Shadow LUT (optional: warm hair, as skin)", "_EFHairShift|Shift", "_EFHairExponent|Sharpness", "_EFHairSpecular|Strength", "_EFHairTopCut|Top Cut", "_EFHairShift2|Shift", "_EFHairExponent2|Sharpness", "_EFHairSpecular2|Strength", "_EFHairColor2|Colour (A: 0 hair colour, 1 this colour)", "_EFHairStrandBlur|Blur (mip levels)", "_EFHairRootLift|Lift (m)", "_EFHairRootInner|Inner (m)", "_EFHairRootOuter|Outer (m)", "_EFHairRootColor|Colour", "_SpecRamp|Specular Ramp", "_GSAAStrength|GSAA (at least 0.15)", "_ReflectionCubeTex|Cubemap Fallback (x ambient)")) return;
             bool mixedPart = Prop("_EFPart") != null && Prop("_EFPart").hasMixedValue;
             int part = Mathf.RoundToInt(Float("_EFPart"));
             bool eye = mixedPart || part == FairyToonMaterialSetup.PartEye;
@@ -2118,9 +2119,6 @@ namespace NW.FairyToon.Editor
                 P("_EFHairStrandBreakup");
                 var breakup = Prop("_EFHairStrandBreakup");
                 if (breakup != null && (breakup.hasMixedValue || Number(breakup) > 0f)) P("_EFHairStrandBlur", "Blur (mip levels)");
-                P("_EFHairStrandLines");
-                var lines = Prop("_EFHairStrandLines");
-                if (lines != null && (lines.hasMixedValue || Number(lines) > 0f)) P("_EFHairStrandFreq", "Density (per UV unit)");
                 P("_EFHairRootAO");
                 var rootAO = Prop("_EFHairRootAO");
                 if (rootAO != null && (rootAO.hasMixedValue || Number(rootAO) > 0f))
@@ -2271,14 +2269,55 @@ namespace NW.FairyToon.Editor
             EndSection();
         }
 
+        private bool TearChildRowsVisible()
+        {
+            if (!Searching) return true;
+            if (Prop("_StockingTearUVMode") != null && RowVisible("_StockingTearUVMode", null)) return true;
+            if (Prop("_StockingTearAtlasTex") != null && RowVisible("_StockingTearAtlasTex", null)) return true;
+            if (Prop("_StockingTearNoiseTex") != null && RowVisible("_StockingTearNoiseTex", null)) return true;
+            return false;
+        }
+
+        private bool SheerSearchAllows(bool sheerOpen, bool tearOpen, bool rollOpen)
+        {
+            if (!Searching) return true;
+            if (RowVisible("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.")) return true;
+            if (sheerOpen)
+            {
+                if (RowVisible("_SheerColor", "Skin Color", "Skin seen through the fabric (already dimmed by it).")) return true;
+                if (RowVisible("_SheerPower", "Edge Falloff", "Higher keeps the skin to the part facing the view; the edges show the fabric colour.")) return true;
+                if (RowVisible("_SheerAlpha", "Min Alpha", "Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return true;
+                if (Prop("_SheerRimAlpha") != null && RowVisible("_SheerRimAlpha", null)) return true;
+                if (Prop("_SheerMask") != null && (RowVisible("_SheerMask", null) || LabelOnly("ft.Tiling") || LabelOnly("ft.Offset"))) return true;
+                if (Prop("_SheerNormalStrength") != null && RowVisible("_SheerNormalStrength", null)) return true;
+                if (Prop("_SheerUnattenuatedGloss") != null && RowVisible("_SheerUnattenuatedGloss", null)) return true;
+            }
+            if (Prop("_UseStockingTear") != null && RowVisible("_UseStockingTear", null)) return true;
+            if (tearOpen)
+            {
+                if (Prop("_StockingTearUVMode") != null && RowVisible("_StockingTearUVMode", null)) return true;
+                if (Prop("_StockingTearAtlasTex") != null && RowVisible("_StockingTearAtlasTex", null)) return true;
+                if (Prop("_StockingTearNoiseTex") != null && RowVisible("_StockingTearNoiseTex", null)) return true;
+            }
+            if (Prop("_UseStockingPull") != null && RowVisible("_UseStockingPull", null)) return true;
+            if (Prop("_UseStockingRoll") != null && RowVisible("_UseStockingRoll", null)) return true;
+            if (rollOpen && Prop("_StockingRollUVMode") != null && RowVisible("_StockingRollUVMode", null)) return true;
+            return false;
+        }
+
         private void SheerFabric()
         {
 
-            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerMask", "_SheerNormalStrength", "_SheerRimAlpha", "_SheerUnattenuatedGloss", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
+            var amount = Prop("_SheerAmount");
+            var tearProp = Prop("_UseStockingTear");
+            var rollProp = Prop("_UseStockingRoll");
+            bool sheerOpen = LayoutChoice("sheer-amount", amount != null && (amount.hasMixedValue || Number(amount) > 0f));
+            bool tearOpen = LayoutChoice("stocking-tear", tearProp != null && (tearProp.hasMixedValue || Number(tearProp) > 0.5f));
+            bool rollOpen = LayoutChoice("stocking-roll", rollProp != null && (rollProp.hasMixedValue || Number(rollProp) > 0.5f));
+            if (!SheerSearchAllows(sheerOpen, tearOpen, rollOpen)) return;
             if (!BeginSection("Sheer", "ft.Sheer", null, false, PropertyBlock.Sheer)) return;
             P("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.");
-            var amount = Prop("_SheerAmount");
-            if (amount != null && (Number(amount) > 0f || amount.hasMixedValue))
+            if (sheerOpen)
             {
                 P("_SheerColor", "Skin Color", "Skin seen through the fabric (already dimmed by it).");
                 P("_SheerPower", "Edge Falloff", "Higher keeps the skin to the part facing the view; the edges show the fabric colour.");
@@ -2287,6 +2326,33 @@ namespace NW.FairyToon.Editor
                 if (Prop("_SheerMask") != null) { P("_SheerMask"); ScaleOffset("_SheerMask"); }
                 if (Prop("_SheerNormalStrength") != null) P("_SheerNormalStrength");
                 if (Prop("_SheerUnattenuatedGloss") != null) P("_SheerUnattenuatedGloss");
+            }
+            if (tearProp != null)
+            {
+                P("_UseStockingTear");
+                if (tearOpen && TearChildRowsVisible())
+                {
+                    PushVertical(s_InnerHalf);
+                    m_InnerDepth++;
+                    if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
+                    if (Prop("_StockingTearAtlasTex") != null) Tex("_StockingTearAtlasTex", null, "Tear Physics Atlas (2x2 RGBA)");
+                    if (Prop("_StockingTearNoiseTex") != null) Tex("_StockingTearNoiseTex", null, "Tear Ladder Weave (R rib, G weft, B height, A reach)");
+                    PopVertical();
+                    m_InnerDepth--;
+                }
+            }
+            if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
+            if (rollProp != null)
+            {
+                P("_UseStockingRoll");
+                if (rollOpen && (Prop("_StockingRollUVMode") == null || RowVisible("_StockingRollUVMode", null)))
+                {
+                    PushVertical(s_InnerHalf);
+                    m_InnerDepth++;
+                    if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
+                    PopVertical();
+                    m_InnerDepth--;
+                }
             }
             EndSection();
         }

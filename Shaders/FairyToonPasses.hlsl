@@ -4,6 +4,23 @@
 
 #include "FairyToonInput.hlsl"
 #include "FairyToonNormals.hlsl"
+#if defined(_FT_STOCKING_TEAR)
+    #include "FairyToonStockingTear.hlsl"
+#endif
+#if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+    #include "FairyToonStockingInteract.hlsl"
+#endif
+
+// Tear/Roll coverage only. Outline keeps its own FairyToonClipAlpha path.
+void FairyToonStockingHardClip(FairyToonLayerContext layers)
+{
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonStockingRollClipOnly(layers);
+    #endif
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Outline hull (shared by the Outline and MotionVectors passes)
@@ -360,9 +377,17 @@ FairyToonVaryings FairyToonForwardVertex(FairyToonAttributes input)
 
     VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS, input.tangentOS);
     output.positionWS = FairyToonEFPupilVertexPositionWS(input.positionOS.xyz, input.normalOS, input.tangentOS, input.uv0);
+    float3 normalWS = normalInputs.normalWS;
+    float3 tangentDirWS = normalInputs.tangentWS;
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollVertex(output.positionWS, normalWS, tangentDirWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullVertex(output.positionWS, normalWS, tangentDirWS);
+    #endif
     output.positionCS = TransformWorldToHClip(output.positionWS);
-    output.normalWS = normalInputs.normalWS;
-    output.tangentWS = float4(normalInputs.tangentWS, input.tangentOS.w * GetOddNegativeScale());
+    output.normalWS = normalWS;
+    output.tangentWS = float4(tangentDirWS, input.tangentOS.w * GetOddNegativeScale());
     output.uv0 = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
     output.fogFactor = ComputeFogFactor(output.positionCS.z);
@@ -448,6 +473,80 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
     // torn holes) strictly discarded with zero depth write, zero grazing-angle resurrection, and zero AA dark fringe.
     // Special optical/strand shaders (Refraction, Gem, Fur) compose coverage internally and never apply sheer clip/tint.
     #if !defined(FAIRYTOON_REFRACTION) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_INCLUDED)
+    #if defined(_FT_STOCKING_TEAR)
+        float3 tearNormalDeltaWS;
+        FairyToonStockingTearResult tear = FairyToonEvaluateStockingTear(s.layers, s.positionWS, tearNormalDeltaWS);
+        clip(tear.yarnCov - 0.12);
+        s.tearRunMask = tear.runMask;
+        if (tear.active > 0.5)
+        {
+            if (dot(tearNormalDeltaWS, tearNormalDeltaWS) > 1e-6)
+                s.N = SafeNormalize(s.N + tearNormalDeltaWS * 0.65);
+
+            // Color-adaptive elastic recoil gather derived purely from tinted s.albedo:
+            // dark stockings gather into soft plush charcoal; 20D white stockings gather into creamy pearl-ivory (zero black outline!).
+            half baseLuma = Luminance(s.albedo);
+            half lightFabric = smoothstep(0.16, 0.52, baseLuma);
+            if (tear.bunchMask > 0.001)
+            {
+                // High-contrast CYCR dark velvet silk on rolled lips & sweeping crescent ribbons (+15-20% head-on richness);
+                // bright/white dyed stockings stay pure crisp pearl-ivory with zero dirty black tint.
+                half3 darkGather = s.albedo * lerp(0.64, 0.20, tear.bunchMask);
+                half3 lightGather = s.albedo * lerp(1.00, 0.92, tear.bunchMask) + half3(0.014, 0.011, 0.006) * tear.bunchMask;
+                s.albedo = lerp(s.albedo, lerp(darkGather, lightGather, lightFabric), saturate(tear.bunchMask * 1.30));
+            }
+            // Crisp bunched doubled-stitch vertical border cords & taut horizontal weft threads inside vertical runs!
+            if (tear.runBorder > 0.001)
+            {
+                half3 darkRunThread = s.albedo * lerp(0.82, 0.40, tear.runBorder);
+                half3 lightRunThread = s.albedo * lerp(1.00, 0.94, tear.runBorder) + half3(0.010, 0.008, 0.004) * tear.runBorder;
+                s.albedo = lerp(s.albedo, lerp(darkRunThread, lightRunThread, lightFabric), tear.runBorder * 0.85);
+            }
+            // Soft strictly-directional cloth contact AO grounding rolled lips & bridge undersides onto skin.
+            s.albedo *= lerp(1.0, tear.contactAO, lerp(0.74, 0.34, lightFabric));
+            // Delicate pearlescent micro-sheen on horizontal weft rungs inside dropped-stitch silk ladders.
+            if (tear.weftGlint > 0.001)
+            {
+                half3 rungLift = lerp(half3(0.065, 0.055, 0.058), half3(0.035, 0.034, 0.032), lightFabric);
+                s.albedo += rungLift * tear.weftGlint;
+            }
+        }
+    #endif
+    #if defined(_FT_STOCKING_ROLL)
+        s.rollBunchMask = 0.0;
+        s.rollAO = 1.0;
+        s.rollGlossMult = 1.0;
+        float3 rollNormalDeltaWS;
+        FairyToonStockingRollResult roll = FairyToonEvaluateStockingRoll(s.layers, s.positionWS, rollNormalDeltaWS);
+        clip(roll.edgeClip);
+        if (roll.active > 0.001)
+        {
+            s.rollBunchMask = roll.bunchMask;
+            s.rollAO = roll.contactAO;
+            s.rollGlossMult = lerp(1.0, lerp(0.08, 0.48, roll.sheenCrown), saturate(roll.bunchMask * 1.25));
+            if (dot(rollNormalDeltaWS, rollNormalDeltaWS) > 1e-6)
+                s.N = SafeNormalize(s.N + rollNormalDeltaWS);
+
+            half rollBaseLuma = Luminance(s.albedo);
+            half rollLightFabric = smoothstep(0.16, 0.52, rollBaseLuma);
+            if (roll.bunchMask > 0.001)
+            {
+                half3 darkRoll = s.albedo * lerp(0.42, 0.06, roll.bunchMask);
+                half3 lightRoll = s.albedo * lerp(1.00, 0.90, roll.bunchMask) + half3(0.014, 0.011, 0.007) * roll.bunchMask;
+                s.albedo = lerp(s.albedo, lerp(darkRoll, lightRoll, rollLightFabric), saturate(roll.bunchMask * 1.45));
+            }
+            s.albedo *= lerp(1.0, roll.contactAO, lerp(0.88, 0.40, rollLightFabric));
+            if (roll.sheenCrown > 0.001)
+            {
+                // Subtle linear ridge glint (0.0042 linear on black keeps jet-black charcoal while delineating horizontal folds!)
+                half3 crownLift = lerp(half3(0.0040, 0.0042, 0.0048), half3(0.022, 0.021, 0.020), rollLightFabric);
+                s.albedo += crownLift * roll.sheenCrown;
+            }
+        }
+    #endif
+    #if defined(_SURFACE_TYPE_TRANSPARENT)
+        half baseAlpha = s.alpha;
+    #endif
     if (_SheerAmount > 0.0)
     {
         #if defined(_SURFACE_TYPE_TRANSPARENT)
@@ -458,6 +557,31 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
             clip(s.alpha - sheerCutout);
         #endif
         half sheerMask = SAMPLE_TEXTURE2D(_SheerMask, sampler_MainTex, s.uvMain * _SheerMask_ST.xy + _SheerMask_ST.zw).r;
+        #if defined(_FT_STOCKING_TEAR)
+            // Rolled recoil lips & CYCR sweeping crescent silk ribbons are dense bunched nylon:
+            // strongly suppress head-on _SheerColor skin washout so dark charcoal & ivory silk ribbons read razor-crisp!
+            if (tear.bunchMask > 0.001)
+                sheerMask *= (1.0 - saturate(tear.bunchMask * 1.38));
+            // Also tighten sheer bleed on bunched doubled-stitch vertical ladder borders & taut horizontal weft rungs!
+            if (tear.runBorder > 0.001)
+                sheerMask *= (1.0 - saturate(tear.runBorder * 0.65));
+        #endif
+        #if defined(_FT_STOCKING_ROLL)
+            if (roll.bunchMask > 0.001)
+                sheerMask *= (1.0 - saturate(roll.bunchMask * 1.50));
+        #endif
+        half effSheerPower = _SheerPower;
+        half effSheerAmount = _SheerAmount;
+        half effSheerAlpha = _SheerAlpha;
+        #if defined(_FT_STOCKING_PULL)
+            half pullThin = FairyToonEvaluateStockingPullThinning(s.positionWS);
+            if (pullThin > 0.001)
+            {
+                effSheerAlpha = lerp(effSheerAlpha, min(effSheerAlpha, lerp(0.15, 0.30, effSheerAlpha)), pullThin * 0.90);
+                effSheerAmount = lerp(effSheerAmount, max(effSheerAmount, 0.24), pullThin * 0.78);
+                effSheerPower = lerp(effSheerPower, max(1.30, effSheerPower * 0.68), pullThin * 0.72);
+            }
+        #endif
         float3 sheerOrigN = s.origN;
         #if defined(_FT_ENDFIELD)
             sheerOrigN = s.facing < 0.0 ? -sheerOrigN : sheerOrigN;
@@ -467,20 +591,59 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
         half sheerNV = _SheerNormalStrength < 0.999
             ? saturate(abs(dot(SafeNormalize(lerp(sheerOrigN, s.N, _SheerNormalStrength)), s.V)))
             : saturate(s.layers.nv);
-        half sheerCurve = pow(sheerNV, _SheerPower);
-        half through = sheerCurve * _SheerAmount * sheerMask;
+        half sheerCurve = pow(sheerNV, effSheerPower);
+        half through = sheerCurve * effSheerAmount * sheerMask;
         s.albedo = lerp(s.albedo, _SheerColor.rgb, through);
         #if defined(_SURFACE_TYPE_TRANSPARENT)
-            half baseAlpha = s.alpha;
             // Only boost grazing rim opacity on solid/high-coverage fabric (baseAlpha > 0.50); keep soft AA cutout
             // transitions (baseAlpha <= 0.50) strictly <= baseAlpha so feathered borders never form opaque black rings.
             half rimAlpha = _SheerRimAlpha > 0.0
                 ? lerp(baseAlpha, max(baseAlpha, _SheerRimAlpha), smoothstep(0.50, 0.95, baseAlpha))
                 : baseAlpha;
-            half targetAlpha = lerp(rimAlpha, baseAlpha * _SheerAlpha, sheerCurve);
+            half targetAlpha = lerp(rimAlpha, baseAlpha * effSheerAlpha, sheerCurve);
             s.alpha = lerp(baseAlpha, targetAlpha, sheerMask);
+            #if defined(_FT_STOCKING_ROLL)
+                if (roll.bunchMask > 0.001)
+                    s.alpha = lerp(s.alpha, max(s.alpha, 0.992 * baseAlpha), saturate(roll.bunchMask * 1.48));
+            #endif
+            #if defined(_FT_STOCKING_TEAR)
+                if (tear.active > 0.5)
+                {
+                    if (tear.runMask > 0.001)
+                        s.alpha *= lerp(1.0, tear.runCovMult, tear.runMask);
+                    if (tear.runBorder > 0.001)
+                        s.alpha = max(s.alpha, min(0.86 * baseAlpha, s.alpha + 0.36 * baseAlpha * tear.runBorder));
+                    if (tear.bunchMask > 0.001)
+                        s.alpha = lerp(s.alpha, max(s.alpha, min(0.97 * baseAlpha, s.alpha + 0.56 * baseAlpha)), saturate(tear.bunchMask * 1.25));
+                    // Natural smooth yarn coverage (zero artificial box border around stretched silk bridges!).
+                    s.alpha *= tear.yarnCov;
+                }
+            #endif
         #endif
     }
+    #if defined(_SURFACE_TYPE_TRANSPARENT) && (defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL))
+    else
+    {
+        #if defined(_FT_STOCKING_ROLL)
+            if (roll.bunchMask > 0.001)
+                s.alpha = lerp(s.alpha, max(s.alpha, 0.992 * baseAlpha), saturate(roll.bunchMask * 1.48));
+        #endif
+        #if defined(_FT_STOCKING_TEAR)
+            if (tear.active > 0.5)
+            {
+                if (_AlphaMaskMode > 0.5)
+                    clip(baseAlpha - max(_Cutoff, 0.001));
+                if (tear.runMask > 0.001)
+                    s.alpha *= lerp(1.0, tear.runCovMult, tear.runMask);
+                if (tear.runBorder > 0.001)
+                    s.alpha = max(s.alpha, min(0.86 * baseAlpha, s.alpha + 0.36 * baseAlpha * tear.runBorder));
+                if (tear.bunchMask > 0.001)
+                    s.alpha = lerp(s.alpha, max(s.alpha, min(0.97 * baseAlpha, s.alpha + 0.56 * baseAlpha)), saturate(tear.bunchMask * 1.25));
+                s.alpha *= tear.yarnCov;
+            }
+        #endif
+    }
+    #endif
     #endif
     #if defined(_FT_WET)
         FairyToonApplyWet(s, input.uv0);
@@ -525,6 +688,7 @@ struct FairyToonOutlineAttributes
     float2 uv0        : TEXCOORD0;
     half4  color      : COLOR;
     float4 uv7        : TEXCOORD7;
+    FT_LAYER_ATTRIBUTES
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -536,6 +700,7 @@ struct FairyToonOutlineVaryings
     float3 normalWS   : TEXCOORD2;
     half   fogFactor  : TEXCOORD3;
     float4 tangentWS  : TEXCOORD4; // geometric iris frame for the lit outline colour
+    FT_LAYER_VARYINGS
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -572,12 +737,21 @@ FairyToonOutlineVaryings FairyToonOutlineVertexProgram(FairyToonOutlineAttribute
     #if defined(_FT_EF_IRIS)
         positionWS += pupilShiftWS;
     #endif
+    float3 outlineNormalWS = TransformObjectToWorldNormal(input.normalOS);
+    float3 outlineTangentWS = TransformObjectToWorldDir(input.tangentOS.xyz);
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollVertex(positionWS, outlineNormalWS, outlineTangentWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullVertex(positionWS, outlineNormalWS, outlineTangentWS);
+    #endif
     positionWS -= GetWorldSpaceNormalizeViewDir(positionWS) * _OutlineZBias; // (lilToon: Z bias pushes the hull away)
     output.positionWS = positionWS;
     output.positionCS = TransformWorldToHClip(positionWS);
-    output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-    output.tangentWS = float4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w * GetOddNegativeScale());
+    output.normalWS = outlineNormalWS;
+    output.tangentWS = float4(outlineTangentWS, input.tangentOS.w * GetOddNegativeScale());
     output.uv0 = input.uv0;
+    FT_TRANSFER_LAYERS(input, output)
     output.fogFactor = ComputeFogFactor(output.positionCS.z);
     #if !defined(_FT_OUTLINE)
         output.positionCS = float4(0, 0, -1, 1); // (outline off: clipped away)
@@ -593,6 +767,9 @@ half4 FairyToonOutlineFragment(FairyToonOutlineVaryings input, FRONT_FACE_TYPE i
     float2 uvMain = input.uv0 * _MainTex_ST.xy + _MainTex_ST.zw;
     half4 base = FairyToonBaseColor(uvMain, input.uv0, FT_DISSOLVE_POSITION_OS(input));
     half alpha = FairyToonClipAlpha(base.a);
+    #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
+        FairyToonStockingHardClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
+    #endif
     half4 col = _OutlineColor * SAMPLE_TEXTURE2D(_OutlineTex, sampler_MainTex, input.uv0 * _OutlineTex_ST.xy + _OutlineTex_ST.zw);
 
     FairyToonSurface s = (FairyToonSurface)0;
@@ -656,8 +833,28 @@ struct FairyToonDepthVaryings
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
+// Dissolve must follow the same deformed surface Forward shades. Roll clip still reads stockingPositionOS.
+void FairyToonStoreDeformedDissolveOS(inout FairyToonDepthVaryings output, float3 deformedWS)
+{
+    #if defined(FT_LAYER_COVERAGE)
+        output.layerPosition = deformedWS;
+    #elif defined(FT_DISSOLVE_DEPTHNORMALS_PACKED)
+        float3 deformedOS = TransformWorldToObject(deformedWS);
+        output.uv0.zw = deformedOS.xy;
+        output.normalWS.w = deformedOS.z;
+    #elif defined(FT_DISSOLVE_PACKED_NORMAL)
+        output.normalWS = TransformWorldToObject(deformedWS);
+    #endif
+}
+
 void FairyToonDepthClip(FairyToonLayerContext layers)
 {
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonStockingRollClipOnly(layers);
+    #endif
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
     #if defined(_ALPHATEST_ON) || defined(_SURFACE_TYPE_TRANSPARENT)
         clip(FairyToonLayeredBase(layers).a - max(_Cutoff, 0.001));
     #endif
@@ -675,6 +872,12 @@ FairyToonDepthVaryings FairyToonShadowVertex(FairyToonAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollPositionOnly(positionWS, normalWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullPositionOnly(positionWS, normalWS);
+    #endif
     #if _CASTING_PUNCTUAL_LIGHT_SHADOW
         float3 lightDirectionWS = normalize(_LightPosition - positionWS);
     #else
@@ -683,6 +886,9 @@ FairyToonDepthVaryings FairyToonShadowVertex(FairyToonAttributes input)
     output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
     output.uv0 = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, positionWS);
+    #endif
     return output;
 }
 
@@ -708,12 +914,22 @@ FairyToonDepthVaryings FairyToonCharShadowVertex(FairyToonAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollPositionOnly(positionWS, normalWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullPositionOnly(positionWS, normalWS);
+    #endif
+    float3 deformedWS = positionWS;
     float3 L = _FT_CharShadowCasterLight.xyz;
     positionWS -= L * _FT_CharShadowCasterBias.x;
     positionWS -= normalWS * (_FT_CharShadowCasterBias.y * (1.0 - saturate(dot(L, normalWS))));
     output.positionCS = mul(_FT_CharShadowCasterVP, float4(positionWS, 1.0));
     output.uv0 = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, deformedWS);
+    #endif
     return output;
 }
 
@@ -733,12 +949,23 @@ FairyToonDepthVaryings FairyToonDepthVertex(FairyToonAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 positionWS = FairyToonEFPupilVertexPositionWS(input.positionOS.xyz, input.normalOS, input.tangentOS, input.uv0);
-    output.positionCS = TransformWorldToHClip(positionWS);
     VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS, input.tangentOS);
-    output.normalWS.xyz = normalInputs.normalWS;
-    output.tangentWS = float4(normalInputs.tangentWS, input.tangentOS.w * GetOddNegativeScale());
+    float3 normalWS = normalInputs.normalWS;
+    float3 tangentDirWS = normalInputs.tangentWS;
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollVertex(positionWS, normalWS, tangentDirWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullVertex(positionWS, normalWS, tangentDirWS);
+    #endif
+    output.positionCS = TransformWorldToHClip(positionWS);
+    output.normalWS.xyz = normalWS;
+    output.tangentWS = float4(tangentDirWS, input.tangentOS.w * GetOddNegativeScale());
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, positionWS);
+    #endif
     return output;
 }
 #endif
@@ -748,7 +975,14 @@ half4 FairyToonTwoPassPreFragment(FairyToonDepthVaryings input, FRONT_FACE_TYPE 
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-    clip(FairyToonLayeredBase(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0))).a - max(_PreCutoff, 0.001));
+    FairyToonLayerContext layers = FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0));
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonStockingRollClipOnly(layers);
+    #endif
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
+    clip(FairyToonLayeredBase(layers).a - max(_PreCutoff, 0.001));
     return 0;
 }
 #endif
@@ -854,23 +1088,43 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
         towardCamera = GetWorldSpaceNormalizeViewDir(positionWS) * (length(TransformObjectToWorldDir(offset, false)) * 2.0 + 0.0005);
     #endif
 
-    float3 currentWS = TransformObjectToWorld(positionOS) + pupilShiftWS + towardCamera;
-    float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1)).xyz + pupilShiftWS + towardCamera;
+    // Match the visible Outline / Forward order: deform the hull or body first, then apply the motion-only camera push.
+    float3 currentWS = TransformObjectToWorld(positionOS) + pupilShiftWS;
+    float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1)).xyz + pupilShiftWS;
+    #if defined(_FT_STOCKING_ROLL) || defined(_FT_STOCKING_PULL)
+        float3 currentNormalWS = TransformObjectToWorldNormal(input.normalOS);
+        float3 previousNormalWS = currentNormalWS;
+        #if defined(_FT_STOCKING_ROLL)
+            FairyToonApplyStockingRollPositionOnly(currentWS, currentNormalWS, input.uv1, input.positionOS.xyz);
+            float3 previousRollOS = unity_MotionVectorsParams.x == 1 ? input.positionOld : input.positionOS.xyz;
+            FairyToonApplyStockingRollPositionOnlyPrev(previousWS, previousNormalWS, input.uv1, previousRollOS);
+        #endif
+        #if defined(_FT_STOCKING_PULL)
+            FairyToonApplyStockingPullPositionOnly(currentWS, currentNormalWS);
+            FairyToonApplyStockingPullPositionOnlyPrev(previousWS, previousNormalWS);
+        #endif
+    #endif
+    float3 dissolveWS = currentWS;
+    currentWS += towardCamera;
+    previousWS += towardCamera;
     output.positionCS = TransformWorldToHClip(currentWS);
     output.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(currentWS, 1));
     output.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1));
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(FT_LAYER_COVERAGE) && (defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL))
+        output.layerPosition = dissolveWS;
+    #endif
     #if defined(FT_DISSOLVE_MOTION_PACKED)
-        // Match the visible outline's authored Z bias; exclude the motion-only towardCamera offset.
-        #if defined(_FT_OUTLINE)
-            UNITY_BRANCH if (FairyToonNeedsDissolvePosition())
-            {
-                float3 dissolveWS = TransformObjectToWorld(positionOS);
+        // Match the visible surface after pull/roll. Outline also applies authored Z bias.
+        // Exclude the motion-only towardCamera offset.
+        UNITY_BRANCH if (FairyToonNeedsDissolvePosition())
+        {
+            #if defined(_FT_OUTLINE)
                 dissolveWS -= GetWorldSpaceNormalizeViewDir(dissolveWS) * _OutlineZBias;
-                positionOS = TransformWorldToObject(dissolveWS);
-            }
-        #endif
+            #endif
+            positionOS = TransformWorldToObject(dissolveWS);
+        }
         // URP's 2D motion helper consumes clip XY/W only; both Z components are free.
         // Application SpaceWarp's CalcAswNdcMotionVectorFromCsPositions reads posCS.z;
         // it must not be used with this packing (restore clip Z before adding ASW).
@@ -890,6 +1144,9 @@ float4 FairyToonMotionFragment(FairyToonMotionVaryings input, FRONT_FACE_TYPE is
         #if defined(_ALPHATEST_ON) || defined(_SURFACE_TYPE_TRANSPARENT)
             float2 uvMain = input.uv0.xy * _MainTex_ST.xy + _MainTex_ST.zw;
             clip(FairyToonBaseColor(uvMain, input.uv0.xy, FT_DISSOLVE_POSITION_OS(input)).a - max(_Cutoff, 0.001));
+        #endif
+        #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
+            FairyToonStockingHardClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
         #endif
     #else
         FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));

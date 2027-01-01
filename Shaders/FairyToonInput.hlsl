@@ -119,6 +119,42 @@ CBUFFER_START(UnityPerMaterial)
     half   _SheerRimAlpha;
     half   _SheerUnattenuatedGloss;
 
+    // Stocking combat tear (FairyToon; gated by _FT_STOCKING_TEAR, identical buffer across passes)
+    half   _UseStockingTear;
+    half   _StockingTearUVMode;
+    half   _TearCount;
+    float4 _TearSpot0;
+    float4 _TearSpot1;
+    float4 _TearSpot2;
+    float4 _TearSpot3;
+    float4 _TearSpot4;
+    float4 _TearSpot5;
+    float4 _TearSpot6;
+    float4 _TearSpot7;
+    float4 _TearRun0;
+    float4 _TearRun1;
+    float4 _TearRun2;
+    float4 _TearRun3;
+    float4 _TearRun4;
+    float4 _TearRun5;
+    float4 _TearRun6;
+    float4 _TearRun7;
+
+    // Stocking wardrobe interaction (FairyToon; gated by _FT_STOCKING_PULL / _FT_STOCKING_ROLL, identical buffer across passes)
+    half   _UseStockingPull;
+    float4 _PullOriginWS;
+    float4 _PullDeltaWS;
+    float4 _PrevPullOriginWS;
+    float4 _PrevPullDeltaWS;
+    half   _UseStockingRoll;
+    half   _StockingRollUVMode;
+    half   _PrevStockingRollUVMode;
+    half   _StockingHistoryValid;
+    float4 _RollDownParams;
+    float4 _RollFallbackBounds;
+    float4 _PrevRollDownParams;
+    float4 _PrevRollFallbackBounds;
+
     // Normal map
     float4 _BumpMap_ST;
     half   _BumpScale;
@@ -434,8 +470,6 @@ CBUFFER_START(UnityPerMaterial)
     half4  _EFHairRootColor;
     half   _EFHairStrandBreakup;
     half   _EFHairStrandBlur;
-    half   _EFHairStrandLines;
-    half   _EFHairStrandFreq;
     half4  _EFHairColor2;
     half   _EFEyeLight;
     half4  _EFEyeShadowColor;
@@ -545,6 +579,8 @@ TEXTURE2D(_GlitterColorTex);
 TEXTURE2D(_GlitterShapeTex);
 TEXTURE2D(_AlphaMask);
 TEXTURE2D(_SheerMask);
+TEXTURE2D(_StockingTearAtlasTex);
+TEXTURE2D(_StockingTearNoiseTex);
 TEXTURE2D(_DissolveMask);
 TEXTURE2D(_DissolveNoiseMask);
 TEXTURE2D(_Main2ndTex); SAMPLER(sampler_Main2ndTex);
@@ -611,7 +647,8 @@ SAMPLER(sampler_ft_linear_clamp);
 
 #if (defined(FAIRYTOON_PASS_FORWARD) && \
      (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV) || defined(_FT_REFLECTION_UV))) || \
-    defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV))
+    defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV)) || \
+    defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
     #define FT_LAYER_EXTRA_UVS
     #define FT_LAYER_ATTRIBUTES \
         float2 uv1 : TEXCOORD1; \
@@ -676,6 +713,7 @@ SAMPLER(sampler_ft_linear_clamp);
         #define FT_DISSOLVE_POSITION_OS(i) float3(i.uv0.zw, i.normalWS.w)
     #elif defined(FAIRYTOON_PASS_DEPTH) || defined(FAIRYTOON_PASS_TWOPASS_PRE) || defined(FAIRYTOON_PASS_SHADOWCASTER) || defined(FAIRYTOON_PASS_CHARSHADOW)
         #define FT_DISSOLVE_VARYINGS
+        #define FT_DISSOLVE_PACKED_NORMAL
         #define FT_TRANSFER_DISSOLVE(i,o) o.normalWS = i.positionOS.xyz;
         #define FT_DISSOLVE_POSITION_OS(i) i.normalWS
     #elif defined(FAIRYTOON_PASS_MOTIONVECTORS)
@@ -696,17 +734,35 @@ SAMPLER(sampler_ft_linear_clamp);
     #define FT_DISSOLVE_VARYINGS
     #define FT_TRANSFER_DISSOLVE(i,o)
 #endif
-#define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i))
-#define FT_LAYER_VARYINGS FT_UV_VARYINGS FT_GEOMETRY_VARYINGS FT_DISSOLVE_VARYINGS
-#define FT_TRANSFER_LAYERS(i,o) FT_TRANSFER_UVS(i,o) FT_TRANSFER_GEOMETRY(i,o) FT_TRANSFER_DISSOLVE(i,o)
+// Object Height roll must clip from the undeformed mesh position. Reconstructing OS from a
+// pulled/rolled world position, or leaving OS at zero on Opaque, desynchronises coverage.
+#if defined(_FT_STOCKING_ROLL) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_SHELL)
+    #define FT_STOCKING_OS
+    #define FT_STOCKING_OS_VARYINGS float3 stockingPositionOS : TEXCOORD13;
+    #define FT_TRANSFER_STOCKING_OS(i,o) o.stockingPositionOS = i.positionOS.xyz;
+    #define FT_LAYER_CONTEXT(i,f) FairyToonStockingContext(FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i)), i.stockingPositionOS)
+#else
+    #define FT_STOCKING_OS_VARYINGS
+    #define FT_TRANSFER_STOCKING_OS(i,o)
+    #define FT_LAYER_CONTEXT(i,f) FairyToonStockingContext(FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i)), float3(0,0,0))
+#endif
+#define FT_LAYER_VARYINGS FT_UV_VARYINGS FT_GEOMETRY_VARYINGS FT_DISSOLVE_VARYINGS FT_STOCKING_OS_VARYINGS
+#define FT_TRANSFER_LAYERS(i,o) FT_TRANSFER_UVS(i,o) FT_TRANSFER_GEOMETRY(i,o) FT_TRANSFER_DISSOLVE(i,o) FT_TRANSFER_STOCKING_OS(i,o)
 
 struct FairyToonLayerContext
 {
     float2 uv0, uv1, uv2, uv3, uvMat;
     float nv, nvabs;
     float3 positionOS;
+    float3 stockingPositionOS;
     half rightHand, facing;
 };
+
+FairyToonLayerContext FairyToonStockingContext(FairyToonLayerContext c, float3 stockingPositionOS)
+{
+    c.stockingPositionOS = stockingPositionOS;
+    return c;
+}
 
 bool FairyToonNeedsDissolvePosition()
 {
