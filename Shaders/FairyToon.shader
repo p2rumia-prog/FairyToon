@@ -310,10 +310,14 @@ Shader "FairyToon"
         [Toggle(_FT_STOCKING_PULL)] _UseStockingPull ("Stocking Pinch Pull", Int) = 0
         [HideInInspector] _PullOriginWS ("Pull Origin WS (xyz) / Radius (w)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _PullDeltaWS ("Pull Delta WS (xyz) / Stretch01 (w)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PrevPullOriginWS ("Previous Pull Origin WS (xyz) / Radius (w)", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _PrevPullDeltaWS ("Previous Pull Delta WS (xyz) / Stretch01 (w)", Vector) = (0, 0, 0, 0)
         [Toggle(_FT_STOCKING_ROLL)] _UseStockingRoll ("Stocking Roll Down", Int) = 0
         [Enum(ObjectHeight, 0, UV1, 1)] _StockingRollUVMode ("Roll UV Mode", Int) = 1
         [HideInInspector] _RollDownParams ("Roll LeftV (x), RightV (y), CrotchSplitV (z), MaxBunchMeters (w)", Vector) = (1.05, 1.05, 0.69, 0.0045)
         [HideInInspector] _RollFallbackBounds ("Fallback MinY (x), MaxY (y), SplitX (z), Active (w)", Vector) = (0.0, 0.90, 0.0, 0.0)
+        [HideInInspector] _PrevRollDownParams ("Previous Roll LeftV (x), RightV (y), CrotchSplitV (z), MaxBunchMeters (w)", Vector) = (1.05, 1.05, 0.69, 0.0045)
+        [HideInInspector] _PrevRollFallbackBounds ("Previous Fallback MinY (x), MaxY (y), SplitX (z), Active (w)", Vector) = (0.0, 0.90, 0.0, 0.0)
 
         // Normal Map
         [Toggle(_NORMALMAP)] _UseBumpMap ("Normal Map", Int) = 0
@@ -668,6 +672,9 @@ Shader "FairyToon"
             #pragma fragment FairyToonOutlineFragment
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma shader_feature_local_fragment _FT_WET
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
 
             #pragma shader_feature_local _FT_OUTLINE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -859,6 +866,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonSeeThroughMaskFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #include "FairyToonSeeThrough.hlsl"
@@ -889,6 +899,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonFakeShadowFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_FAKESHADOW
@@ -918,6 +931,9 @@ Shader "FairyToon"
             #pragma shader_feature_local _ _FT_EF_IRIS
             #pragma fragment FairyToonSeeThroughEarlyZFragment
             #pragma shader_feature_local _FT_MAIN_LAYERS
+            #pragma shader_feature_local _ _FT_STOCKING_TEAR
+            #pragma shader_feature_local _ _FT_STOCKING_PULL
+            #pragma shader_feature_local _ _FT_STOCKING_ROLL
             #pragma multi_compile_instancing
 
             #define FAIRYTOON_PASS_SEETHROUGH_EARLYZ

@@ -675,6 +675,7 @@ struct FairyToonOutlineAttributes
     float2 uv0        : TEXCOORD0;
     half4  color      : COLOR;
     float4 uv7        : TEXCOORD7;
+    FT_LAYER_ATTRIBUTES
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -686,6 +687,7 @@ struct FairyToonOutlineVaryings
     float3 normalWS   : TEXCOORD2;
     half   fogFactor  : TEXCOORD3;
     float4 tangentWS  : TEXCOORD4; // geometric iris frame for the lit outline colour
+    FT_LAYER_VARYINGS
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -722,12 +724,21 @@ FairyToonOutlineVaryings FairyToonOutlineVertexProgram(FairyToonOutlineAttribute
     #if defined(_FT_EF_IRIS)
         positionWS += pupilShiftWS;
     #endif
+    float3 outlineNormalWS = TransformObjectToWorldNormal(input.normalOS);
+    float3 outlineTangentWS = TransformObjectToWorldDir(input.tangentOS.xyz);
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollVertex(positionWS, outlineNormalWS, outlineTangentWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullVertex(positionWS, outlineNormalWS, outlineTangentWS);
+    #endif
     positionWS -= GetWorldSpaceNormalizeViewDir(positionWS) * _OutlineZBias; // (lilToon: Z bias pushes the hull away)
     output.positionWS = positionWS;
     output.positionCS = TransformWorldToHClip(positionWS);
-    output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-    output.tangentWS = float4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w * GetOddNegativeScale());
+    output.normalWS = outlineNormalWS;
+    output.tangentWS = float4(outlineTangentWS, input.tangentOS.w * GetOddNegativeScale());
     output.uv0 = input.uv0;
+    FT_TRANSFER_LAYERS(input, output)
     output.fogFactor = ComputeFogFactor(output.positionCS.z);
     #if !defined(_FT_OUTLINE)
         output.positionCS = float4(0, 0, -1, 1); // (outline off: clipped away)
@@ -743,6 +754,9 @@ half4 FairyToonOutlineFragment(FairyToonOutlineVaryings input, FRONT_FACE_TYPE i
     float2 uvMain = input.uv0 * _MainTex_ST.xy + _MainTex_ST.zw;
     half4 base = FairyToonBaseColor(uvMain, input.uv0, FT_DISSOLVE_POSITION_OS(input));
     half alpha = FairyToonClipAlpha(base.a);
+    #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
+        FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
+    #endif
     half4 col = _OutlineColor * SAMPLE_TEXTURE2D(_OutlineTex, sampler_MainTex, input.uv0 * _OutlineTex_ST.xy + _OutlineTex_ST.zw);
 
     FairyToonSurface s = (FairyToonSurface)0;
@@ -1039,18 +1053,19 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
 
     float3 currentWS = TransformObjectToWorld(positionOS) + pupilShiftWS + towardCamera;
     float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1)).xyz + pupilShiftWS + towardCamera;
-    #if !defined(_FT_OUTLINE) && (defined(_FT_STOCKING_ROLL) || defined(_FT_STOCKING_PULL))
-        float3 motionNormalWS = TransformObjectToWorldNormal(input.normalOS);
-        float3 interactOffset = currentWS;
+    // Stocking follows the same hull/body position the colour pass writes, including outline extrusion.
+    #if defined(_FT_STOCKING_ROLL) || defined(_FT_STOCKING_PULL)
+        float3 currentNormalWS = TransformObjectToWorldNormal(input.normalOS);
+        float3 previousNormalWS = currentNormalWS;
         #if defined(_FT_STOCKING_ROLL)
-            FairyToonApplyStockingRollPositionOnly(interactOffset, motionNormalWS, input.uv1, input.positionOS.xyz);
+            FairyToonApplyStockingRollPositionOnly(currentWS, currentNormalWS, input.uv1, input.positionOS.xyz);
+            float3 previousRollOS = unity_MotionVectorsParams.x == 1 ? input.positionOld : input.positionOS.xyz;
+            FairyToonApplyStockingRollPositionOnlyPrev(previousWS, previousNormalWS, input.uv1, previousRollOS);
         #endif
         #if defined(_FT_STOCKING_PULL)
-            FairyToonApplyStockingPullPositionOnly(interactOffset, motionNormalWS);
+            FairyToonApplyStockingPullPositionOnly(currentWS, currentNormalWS);
+            FairyToonApplyStockingPullPositionOnlyPrev(previousWS, previousNormalWS);
         #endif
-        float3 interactDelta = interactOffset - currentWS;
-        currentWS += interactDelta;
-        previousWS += interactDelta;
     #endif
     output.positionCS = TransformWorldToHClip(currentWS);
     output.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(currentWS, 1));
@@ -1086,6 +1101,9 @@ float4 FairyToonMotionFragment(FairyToonMotionVaryings input, FRONT_FACE_TYPE is
         #if defined(_ALPHATEST_ON) || defined(_SURFACE_TYPE_TRANSPARENT)
             float2 uvMain = input.uv0.xy * _MainTex_ST.xy + _MainTex_ST.zw;
             clip(FairyToonBaseColor(uvMain, input.uv0.xy, FT_DISSOLVE_POSITION_OS(input)).a - max(_Cutoff, 0.001));
+        #endif
+        #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
+            FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
         #endif
     #else
         FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));

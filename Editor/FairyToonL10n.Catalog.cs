@@ -374,7 +374,6 @@ namespace NW.FairyToon.Editor
             Add("Top Cut", "Top Cut", "上部カット", "顶部裁切");
             Add("Colour (A: 0 hair colour, 1 this colour)", "Colour (A: 0 hair colour, 1 this colour)", "色（A: 0 は髪色、1 はこの色）", "颜色（A：0 为发色，1 为此颜色）");
             Add("Blur (mip levels)", "Blur (mip levels)", "ぼかし（ミップ段数）", "模糊（mip 级数）");
-            Add("Density (per UV unit)", "Density (per UV unit)", "密度（UV 単位あたり）", "密度（每 UV 单位）");
             Add("Lift (m)", "Lift (m)", "持ち上げ（m）", "抬起（米）");
             Add("Inner (m)", "Inner (m)", "内側（m）", "内侧（米）");
             Add("Outer (m)", "Outer (m)", "外側（m）", "外侧（米）");
@@ -1141,7 +1140,6 @@ namespace NW.FairyToon.Editor
             Add("ObjectHeight", "Object Height", "オブジェクト高さ", "物体高度");
             Add("p:_SkinLUT", "Skin Shadow LUT (32 slices of 32 x 32)", "肌の影 LUT（32×32 が 32 枚）", "皮肤阴影 LUT（32 张 32×32）");
             Add("p:_Smoothness", "Smoothness", "滑らかさ", "平滑度");
-            Add("p:_SmoothnessTex_UVMode", "Smoothness UV Mode", "滑らかさ UV モード", "平滑度 UV 通道");
             Add("p:_SmoothnessTex", "Smoothness", "滑らかさ", "平滑度");
             Add("p:_SpecRamp", "Specular Ramp", "スペキュラランプ", "高光渐变");
             Add("p:_SpecularBlur", "Specular Blur", "スペキュラのぼかし", "高光模糊");

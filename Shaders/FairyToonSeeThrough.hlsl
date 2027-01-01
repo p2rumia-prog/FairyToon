@@ -58,11 +58,18 @@ FairyToonSeeThroughVaryings FairyToonSeeThroughVertex(FairyToonAttributes input)
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+    float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
     #if defined(_FT_EF_IRIS)
-        float3 positionWS = FairyToonEFPupilVertexPositionWS(input.positionOS.xyz, input.normalOS, input.tangentOS, input.uv0);
-        output.positionCS = TransformWorldToHClip(positionWS);
+        positionWS = FairyToonEFPupilVertexPositionWS(input.positionOS.xyz, input.normalOS, input.tangentOS, input.uv0);
     #endif
+    float3 seeThroughNormalWS = TransformObjectToWorldNormal(input.normalOS);
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonApplyStockingRollPositionOnly(positionWS, seeThroughNormalWS, input.uv1, input.positionOS.xyz);
+    #endif
+    #if defined(_FT_STOCKING_PULL)
+        FairyToonApplyStockingPullPositionOnly(positionWS, seeThroughNormalWS);
+    #endif
+    output.positionCS = TransformWorldToHClip(positionWS);
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
     return output;

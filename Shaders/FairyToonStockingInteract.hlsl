@@ -20,18 +20,20 @@ float3 FairyToonSafeNormInteract(float3 v, float3 fallback)
 
 #if defined(_FT_STOCKING_PULL)
 
-void FairyToonApplyStockingPullVertex(
+void FairyToonApplyStockingPullVertexParams(
     inout float3 positionWS,
     inout float3 normalWS,
-    inout float3 tangentWS)
+    inout float3 tangentWS,
+    float4 originWS,
+    float4 deltaWS)
 {
-    float radius = _PullOriginWS.w;
-    float stretch01 = saturate(_PullDeltaWS.w);
+    float radius = originWS.w;
+    float stretch01 = saturate(deltaWS.w);
     UNITY_BRANCH if (radius <= 1e-4 || stretch01 <= 1e-4)
         return;
 
-    float3 origin = _PullOriginWS.xyz;
-    float3 rawDelta = _PullDeltaWS.xyz;
+    float3 origin = originWS.xyz;
+    float3 rawDelta = deltaWS.xyz;
     float3 toVert = positionWS - origin;
     float dist = length(toVert);
     if (dist >= radius)
@@ -75,11 +77,26 @@ void FairyToonApplyStockingPullVertex(
     }
 }
 
+void FairyToonApplyStockingPullVertex(
+    inout float3 positionWS,
+    inout float3 normalWS,
+    inout float3 tangentWS)
+{
+    FairyToonApplyStockingPullVertexParams(positionWS, normalWS, tangentWS, _PullOriginWS, _PullDeltaWS);
+}
+
 void FairyToonApplyStockingPullPositionOnly(inout float3 positionWS, float3 normalWS)
 {
     float3 dummyT = float3(1.0, 0.0, 0.0);
     float3 nWS = normalWS;
     FairyToonApplyStockingPullVertex(positionWS, nWS, dummyT);
+}
+
+void FairyToonApplyStockingPullPositionOnlyPrev(inout float3 positionWS, float3 normalWS)
+{
+    float3 dummyT = float3(1.0, 0.0, 0.0);
+    float3 nWS = normalWS;
+    FairyToonApplyStockingPullVertexParams(positionWS, nWS, dummyT, _PrevPullOriginWS, _PrevPullDeltaWS);
 }
 
 // Evaluates per-pixel stretch thinning factor in [0, 1] by measuring perpendicular distance from displaced
@@ -118,24 +135,35 @@ bool FairyToonIsStockingRollActive()
     return _RollDownParams.x < 1.02 || _RollDownParams.y < 1.02;
 }
 
-float2 FairyToonResolveStockingRollUV(float2 uv1, float3 positionOS)
+bool FairyToonIsStockingRollActiveParams(float4 rollDownParams)
+{
+    return rollDownParams.x < 1.02 || rollDownParams.y < 1.02;
+}
+
+float2 FairyToonResolveStockingRollUVParams(float2 uv1, float3 positionOS, float4 fallbackBounds)
 {
     if (_StockingRollUVMode > 0.5)
         return uv1;
 
-    float minY = _RollFallbackBounds.x;
-    float maxY = max(_RollFallbackBounds.y, minY + 0.05);
-    float splitX = _RollFallbackBounds.z;
+    float minY = fallbackBounds.x;
+    float maxY = max(fallbackBounds.y, minY + 0.05);
+    float splitX = fallbackBounds.z;
     float v = saturate((positionOS.y - minY) / (maxY - minY));
     // Mirror UV1 convention: right leg u in [0, 0.5), left leg u in [0.5, 1.0].
     float u = positionOS.x < splitX ? 0.75 : 0.25;
     return float2(u, v);
 }
 
+float2 FairyToonResolveStockingRollUV(float2 uv1, float3 positionOS)
+{
+    return FairyToonResolveStockingRollUVParams(uv1, positionOS, _RollFallbackBounds);
+}
+
 // Evaluates coordinated pelvis + independent left/right leg roll height, dynamic cuff bandWidth,
 // outward torus bulge thickness (meters), and seamless integer-periodic circumferential rim wave.
-void FairyToonComputeStockingRollProfile(
+void FairyToonComputeStockingRollProfileParams(
     float2 rollUV,
+    float4 rollDownParams,
     out float effectiveRollV,
     out float rimWave,
     out float bandWidth,
@@ -144,10 +172,10 @@ void FairyToonComputeStockingRollProfile(
     out float rolledAmount,
     out float legPhase)
 {
-    float rollLeftV = _RollDownParams.x;
-    float rollRightV = _RollDownParams.y;
-    float crotchSplitV = clamp(_RollDownParams.z, 0.35, 0.92);
-    float maxBunchMeters = max(_RollDownParams.w, 0.0);
+    float rollLeftV = rollDownParams.x;
+    float rollRightV = rollDownParams.y;
+    float crotchSplitV = clamp(rollDownParams.z, 0.35, 0.92);
+    float maxBunchMeters = max(rollDownParams.w, 0.0);
 
     float pelvisRollV = min(rollLeftV, rollRightV);
     bool isLeft = rollUV.x >= 0.5;
@@ -169,6 +197,20 @@ void FairyToonComputeStockingRollProfile(
     float gatherGrow = smoothstep(0.02, 0.84, rolledAmount);
     bandWidth = lerp(0.022, 0.048, gatherGrow) * rampIn;
     bunchThickness = maxBunchMeters * lerp(0.45, 1.00, gatherGrow) * rampIn;
+}
+
+void FairyToonComputeStockingRollProfile(
+    float2 rollUV,
+    out float effectiveRollV,
+    out float rimWave,
+    out float bandWidth,
+    out float bunchThickness,
+    out float rampIn,
+    out float rolledAmount,
+    out float legPhase)
+{
+    FairyToonComputeStockingRollProfileParams(
+        rollUV, _RollDownParams, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 }
 
 void FairyToonApplyStockingRollVertex(
@@ -213,6 +255,38 @@ void FairyToonApplyStockingRollPositionOnly(
     float3 nWS = normalWS;
     float3 dummyT = float3(1.0, 0.0, 0.0);
     FairyToonApplyStockingRollVertex(positionWS, nWS, dummyT, uv1, positionOS);
+}
+
+void FairyToonApplyStockingRollPositionOnlyPrev(
+    inout float3 positionWS,
+    float3 normalWS,
+    float2 uv1,
+    float3 positionOS)
+{
+    UNITY_BRANCH if (!FairyToonIsStockingRollActiveParams(_PrevRollDownParams))
+        return;
+
+    float2 rollUV = FairyToonResolveStockingRollUVParams(uv1, positionOS, _PrevRollFallbackBounds);
+    float effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase;
+    FairyToonComputeStockingRollProfileParams(
+        rollUV, _PrevRollDownParams, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
+
+    if (bandWidth <= 1e-5 || bunchThickness <= 1e-6)
+        return;
+
+    float topEdge = effectiveRollV + rimWave;
+    float distBelow = topEdge - rollUV.y;
+    if (distBelow <= 0.0 || distBelow >= bandWidth)
+        return;
+
+    float t = saturate(distBelow / bandWidth);
+    float arch = sin(3.14159265 * t);
+    float torusProfile = pow(max(arch, 0.0), 0.74);
+    float foldFreq = lerp(3.2, 5.4, smoothstep(0.05, 0.85, rolledAmount));
+    float pleat = 0.88 + 0.12 * sin(t * foldFreq * 6.2831853 + sin(legPhase * 2.0) * 0.55);
+
+    float3 nOut = FairyToonSafeNormInteract(normalWS, float3(0.0, 1.0, 0.0));
+    positionWS += nOut * (bunchThickness * torusProfile * pleat);
 }
 
 // PrePass / Depth / Shadow / Motion Step 1 clip: discards bare waist/hip/thigh above the rolled cuff

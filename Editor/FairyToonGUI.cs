@@ -846,6 +846,7 @@ namespace NW.FairyToon.Editor
         private bool RowVisible(string name, string shown, string tooltip = null)
         {
             if (!Searching) return true;
+            if (!string.IsNullOrEmpty(name) && name[0] == '_' && Prop(name) == null) return false;
             if (!string.IsNullOrEmpty(name) && HitIgnore(name)) return true;
             if (!string.IsNullOrEmpty(shown) && (HitIgnore(shown) || HitIgnore(FairyToonL10n.Text(shown)))) return true;
             if (!string.IsNullOrEmpty(tooltip) && (HitIgnore(tooltip) || HitIgnore(FairyToonL10n.Text(tooltip)))) return true;
@@ -2289,11 +2290,13 @@ namespace NW.FairyToon.Editor
             if (tearProp != null)
             {
                 P("_UseStockingTear");
-                if (Number(tearProp) > 0.5f || tearProp.hasMixedValue)
+                if (LayoutChoice("stocking-tear", tearProp.hasMixedValue || Number(tearProp) > 0.5f))
                 {
+                    EditorGUI.indentLevel++;
                     if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
                     if (Prop("_StockingTearAtlasTex") != null) P("_StockingTearAtlasTex");
                     if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
+                    EditorGUI.indentLevel--;
                 }
             }
             if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
@@ -2301,9 +2304,11 @@ namespace NW.FairyToon.Editor
             if (rollProp != null)
             {
                 P("_UseStockingRoll");
-                if (Number(rollProp) > 0.5f || rollProp.hasMixedValue)
+                if (LayoutChoice("stocking-roll", rollProp.hasMixedValue || Number(rollProp) > 0.5f))
                 {
+                    EditorGUI.indentLevel++;
                     if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
+                    EditorGUI.indentLevel--;
                 }
             }
             EndSection();

@@ -144,10 +144,14 @@ CBUFFER_START(UnityPerMaterial)
     half   _UseStockingPull;
     float4 _PullOriginWS;
     float4 _PullDeltaWS;
+    float4 _PrevPullOriginWS;
+    float4 _PrevPullDeltaWS;
     half   _UseStockingRoll;
     half   _StockingRollUVMode;
     float4 _RollDownParams;
     float4 _RollFallbackBounds;
+    float4 _PrevRollDownParams;
+    float4 _PrevRollFallbackBounds;
 
     // Normal map
     float4 _BumpMap_ST;
@@ -728,9 +732,20 @@ SAMPLER(sampler_ft_linear_clamp);
     #define FT_DISSOLVE_VARYINGS
     #define FT_TRANSFER_DISSOLVE(i,o)
 #endif
-#define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i))
-#define FT_LAYER_VARYINGS FT_UV_VARYINGS FT_GEOMETRY_VARYINGS FT_DISSOLVE_VARYINGS
-#define FT_TRANSFER_LAYERS(i,o) FT_TRANSFER_UVS(i,o) FT_TRANSFER_GEOMETRY(i,o) FT_TRANSFER_DISSOLVE(i,o)
+// Object Height roll must clip from the undeformed mesh position. Reconstructing OS from a
+// pulled/rolled world position, or leaving OS at zero on Opaque, desynchronises coverage.
+#if defined(_FT_STOCKING_ROLL) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_SHELL)
+    #define FT_STOCKING_OS
+    #define FT_STOCKING_OS_VARYINGS float3 stockingPositionOS : TEXCOORD13;
+    #define FT_TRANSFER_STOCKING_OS(i,o) o.stockingPositionOS = i.positionOS.xyz;
+    #define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), i.stockingPositionOS)
+#else
+    #define FT_STOCKING_OS_VARYINGS
+    #define FT_TRANSFER_STOCKING_OS(i,o)
+    #define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i))
+#endif
+#define FT_LAYER_VARYINGS FT_UV_VARYINGS FT_GEOMETRY_VARYINGS FT_DISSOLVE_VARYINGS FT_STOCKING_OS_VARYINGS
+#define FT_TRANSFER_LAYERS(i,o) FT_TRANSFER_UVS(i,o) FT_TRANSFER_GEOMETRY(i,o) FT_TRANSFER_DISSOLVE(i,o) FT_TRANSFER_STOCKING_OS(i,o)
 
 struct FairyToonLayerContext
 {
