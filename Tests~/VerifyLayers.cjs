@@ -2273,7 +2273,7 @@ test('object dissolve reconstructs position only for active mode3 and preserves 
         FairyToonNeedsDissolvePosition:()=>true};
     for(const bias of [-.12,0,.24]) {
         const ws=scalarHlsl(outlineSlice,[],{...shared,input:{positionOS:{xyz:vertex}},v:{},output:{},_OutlineZBias:bias,FairyToonOutlineOffsetOS:()=>offset});
-        const transported=scalarHlsl(motionSlice,['FT_DISSOLVE_MOTION_PACKED','_FT_OUTLINE'],{...shared,positionOS:expanded,output:{},_OutlineZBias:bias}).dissolvePositionOS;
+        const transported=scalarHlsl(motionSlice,['FT_DISSOLVE_MOTION_PACKED','_FT_OUTLINE'],{...shared,positionOS:expanded,dissolveWS:toWorld(expanded),output:{},_OutlineZBias:bias}).dissolvePositionOS;
         const expected=toObject(ws);
         transported.forEach((x,i)=>assert.ok(Math.abs(x-expected[i])<1e-12,'nonidentity object transform and authored outline Z bias'));
         for(const shape of [0,1]) for(const useNoise of [0,1]) {
@@ -4068,7 +4068,9 @@ test('stocking tear clips before sheer/wet in Forward and identically in TwoPass
     const forwardSurface = hlslBody(passes, 'FairyToonForwardSurface');
     const preFrag = hlslBody(passes, 'FairyToonTwoPassPreFragment');
     assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') >= 0, 'Forward evaluates stocking tear');
-    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') < forwardSurface.indexOf('if (_SheerAmount > 0.0)'), 'Tear clips before Sheer Fresnel');
+    assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') < forwardSurface.indexOf('clip(tear.yarnCov - 0.12)'), 'Forward clips tear coverage after evaluation');
+    assert.ok(forwardSurface.indexOf('clip(tear.yarnCov - 0.12)') < forwardSurface.indexOf('if (_SheerAmount > 0.0)'), 'Tear clips before Sheer Fresnel');
+    assert.ok(forwardSurface.indexOf('clip(roll.edgeClip)') < forwardSurface.indexOf('if (_SheerAmount > 0.0)'), 'Roll clips before Sheer Fresnel');
     assert.ok(forwardSurface.indexOf('FairyToonEvaluateStockingTear(') < forwardSurface.indexOf('FairyToonApplyWet('), 'Tear clips before Wetness');
     assert.ok(preFrag.includes('FairyToonStockingTearClipOnly('), 'TwoPass PrePass clips tear holes before writing depth');
     assert.match(twoPass, /Name "PrePass"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);

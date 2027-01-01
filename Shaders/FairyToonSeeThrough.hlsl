@@ -72,6 +72,13 @@ FairyToonSeeThroughVaryings FairyToonSeeThroughVertex(FairyToonAttributes input)
     output.positionCS = TransformWorldToHClip(positionWS);
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        #if defined(FT_LAYER_COVERAGE)
+            output.layerPosition = positionWS;
+        #elif defined(FT_DISSOLVE_VARYING_OS)
+            output.dissolvePositionOS = TransformWorldToObject(positionWS);
+        #endif
+    #endif
     return output;
 }
 

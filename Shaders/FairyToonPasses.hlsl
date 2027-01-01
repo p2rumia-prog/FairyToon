@@ -476,6 +476,7 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
     #if defined(_FT_STOCKING_TEAR)
         float3 tearNormalDeltaWS;
         FairyToonStockingTearResult tear = FairyToonEvaluateStockingTear(s.layers, s.positionWS, tearNormalDeltaWS);
+        clip(tear.yarnCov - 0.12);
         s.tearRunMask = tear.runMask;
         if (tear.active > 0.5)
         {
@@ -517,6 +518,7 @@ FairyToonSurface FairyToonForwardSurface(FairyToonVaryings input, half facing)
         s.rollGlossMult = 1.0;
         float3 rollNormalDeltaWS;
         FairyToonStockingRollResult roll = FairyToonEvaluateStockingRoll(s.layers, s.positionWS, rollNormalDeltaWS);
+        clip(roll.edgeClip);
         if (roll.active > 0.001)
         {
             s.rollBunchMask = roll.bunchMask;
@@ -831,6 +833,20 @@ struct FairyToonDepthVaryings
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
+// Dissolve must follow the same deformed surface Forward shades. Roll clip still reads stockingPositionOS.
+void FairyToonStoreDeformedDissolveOS(inout FairyToonDepthVaryings output, float3 deformedWS)
+{
+    #if defined(FT_LAYER_COVERAGE)
+        output.layerPosition = deformedWS;
+    #elif defined(FT_DISSOLVE_DEPTHNORMALS_PACKED)
+        float3 deformedOS = TransformWorldToObject(deformedWS);
+        output.uv0.zw = deformedOS.xy;
+        output.normalWS.w = deformedOS.z;
+    #else
+        output.normalWS = TransformWorldToObject(deformedWS);
+    #endif
+}
+
 void FairyToonDepthClip(FairyToonLayerContext layers)
 {
     #if defined(_FT_STOCKING_ROLL)
@@ -870,6 +886,9 @@ FairyToonDepthVaryings FairyToonShadowVertex(FairyToonAttributes input)
     output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
     output.uv0 = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, positionWS);
+    #endif
     return output;
 }
 
@@ -901,12 +920,16 @@ FairyToonDepthVaryings FairyToonCharShadowVertex(FairyToonAttributes input)
     #if defined(_FT_STOCKING_PULL)
         FairyToonApplyStockingPullPositionOnly(positionWS, normalWS);
     #endif
+    float3 deformedWS = positionWS;
     float3 L = _FT_CharShadowCasterLight.xyz;
     positionWS -= L * _FT_CharShadowCasterBias.x;
     positionWS -= normalWS * (_FT_CharShadowCasterBias.y * (1.0 - saturate(dot(L, normalWS))));
     output.positionCS = mul(_FT_CharShadowCasterVP, float4(positionWS, 1.0));
     output.uv0 = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, deformedWS);
+    #endif
     return output;
 }
 
@@ -940,6 +963,9 @@ FairyToonDepthVaryings FairyToonDepthVertex(FairyToonAttributes input)
     output.tangentWS = float4(tangentDirWS, input.tangentOS.w * GetOddNegativeScale());
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL)
+        FairyToonStoreDeformedDissolveOS(output, positionWS);
+    #endif
     return output;
 }
 #endif
@@ -1078,6 +1104,7 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
             FairyToonApplyStockingPullPositionOnlyPrev(previousWS, previousNormalWS);
         #endif
     #endif
+    float3 dissolveWS = currentWS;
     currentWS += towardCamera;
     previousWS += towardCamera;
     output.positionCS = TransformWorldToHClip(currentWS);
@@ -1086,15 +1113,15 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
     #if defined(FT_DISSOLVE_MOTION_PACKED)
-        // Match the visible outline's authored Z bias; exclude the motion-only towardCamera offset.
-        #if defined(_FT_OUTLINE)
-            UNITY_BRANCH if (FairyToonNeedsDissolvePosition())
-            {
-                float3 dissolveWS = TransformObjectToWorld(positionOS);
+        // Match the visible surface after pull/roll. Outline also applies authored Z bias.
+        // Exclude the motion-only towardCamera offset.
+        UNITY_BRANCH if (FairyToonNeedsDissolvePosition())
+        {
+            #if defined(_FT_OUTLINE)
                 dissolveWS -= GetWorldSpaceNormalizeViewDir(dissolveWS) * _OutlineZBias;
-                positionOS = TransformWorldToObject(dissolveWS);
-            }
-        #endif
+            #endif
+            positionOS = TransformWorldToObject(dissolveWS);
+        }
         // URP's 2D motion helper consumes clip XY/W only; both Z components are free.
         // Application SpaceWarp's CalcAswNdcMotionVectorFromCsPositions reads posCS.z;
         // it must not be used with this packing (restore clip Z before adding ASW).

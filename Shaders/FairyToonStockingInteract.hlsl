@@ -173,6 +173,7 @@ float2 FairyToonResolveStockingRollUV(float2 uv1, float3 positionOS)
 void FairyToonComputeStockingRollProfileParams(
     float2 rollUV,
     float4 rollDownParams,
+    float uvMode,
     out float effectiveRollV,
     out float rimWave,
     out float bandWidth,
@@ -199,7 +200,7 @@ void FairyToonComputeStockingRollProfileParams(
     rolledAmount = saturate(1.0 - effectiveRollV);
 
     // Seamless 2*PI integer-periodic phase around each leg's [0, 0.5] / [0.5, 1.0] UV1 cylinder.
-    float legU = _StockingRollUVMode > 0.5 ? frac(rollUV.x * 2.0) : rollUV.x;
+    float legU = uvMode > 0.5 ? frac(rollUV.x * 2.0) : rollUV.x;
     legPhase = legU * 6.2831853;
 
     rimWave = (0.00042 * sin(legPhase * 4.0 + 0.6) + 0.00024 * cos(legPhase * 7.0 - 0.9)) * rampIn;
@@ -219,7 +220,7 @@ void FairyToonComputeStockingRollProfile(
     out float legPhase)
 {
     FairyToonComputeStockingRollProfileParams(
-        rollUV, _RollDownParams, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
+        rollUV, _RollDownParams, _StockingRollUVMode, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 }
 
 void FairyToonApplyStockingRollVertex(
@@ -281,7 +282,7 @@ void FairyToonApplyStockingRollPositionOnlyPrev(
     float2 rollUV = FairyToonResolveStockingRollUVParams(uv1, positionOS, historyBounds, historyMode);
     float effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase;
     FairyToonComputeStockingRollProfileParams(
-        rollUV, historyRoll, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
+        rollUV, historyRoll, historyMode, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 
     if (bandWidth <= 1e-5 || bunchThickness <= 1e-6)
         return;
@@ -322,6 +323,7 @@ struct FairyToonStockingRollResult
     half bunchMask;     // 0..1 rolled multi-ply nylon thickness mask (suppresses _SheerMask -> 0, alpha -> 1)
     half contactAO;     // 0.68..1.0 concentric pleat valley AO + lower-cuff shadow on taut leg below
     half sheenCrown;    // 0..1 silk fold ridge highlight lift
+    half edgeClip;      // topEdge - rollV; caller clips. 1 when roll is inactive.
 };
 
 FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
@@ -329,11 +331,12 @@ FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
     float3 positionWS,
     out float3 outNormalDeltaWS)
 {
-    FairyToonStockingRollResult res;
+    FairyToonStockingRollResult res = (FairyToonStockingRollResult)0;
     res.active = 0.0;
     res.bunchMask = 0.0;
     res.contactAO = 1.0;
     res.sheenCrown = 0.0;
+    res.edgeClip = 1.0;
     outNormalDeltaWS = float3(0.0, 0.0, 0.0);
 
     // Evaluate screen-space derivatives BEFORE any dynamic branch (FXC / D3D12 safe).
@@ -351,8 +354,8 @@ FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
         rollUV, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 
     float topEdge = effectiveRollV + rimWave;
-    clip(topEdge - rollUV.y);
-
+    // Caller clips edgeClip. Keeping clip() out of this function avoids FXC's uninitialized-return warning.
+    res.edgeClip = (half)(topEdge - rollUV.y);
     res.active = (half)rampIn;
     if (bandWidth <= 1e-5 || rampIn <= 1e-4)
         return res;

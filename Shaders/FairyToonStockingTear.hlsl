@@ -86,10 +86,10 @@ void FairyToonStockingTearClipOnly(FairyToonLayerContext c)
 
     int count = min((int)round(_TearCount), 8);
     float minCov = 1.0;
-    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
+    [loop] for (int tearClipIndex = 0; tearClipIndex < count; tearClipIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(tearIndex, spot, run);
+        FairyToonGetTearData(tearClipIndex, spot, run);
         float2 halfExtent;
         int tileIdx;
         float unusedSeed;
@@ -140,7 +140,7 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     float3 positionWS,
     out float3 outNormalDeltaWS)
 {
-    FairyToonStockingTearResult res;
+    FairyToonStockingTearResult res = (FairyToonStockingTearResult)0;
     res.active = 0.0;
     res.yarnCov = 1.0;
     res.bunchMask = 0.0;
@@ -178,10 +178,10 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     //   so both the corridor envelope and every internal vertical silk track curve cleanly inward
     //   along the exact tangent streamlines emerging from the tear's widest tips!
     float2 uvFlow = uv;
-    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
+    [loop] for (int tearFlowIndex = 0; tearFlowIndex < count; tearFlowIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(tearIndex, spot, run);
+        FairyToonGetTearData(tearFlowIndex, spot, run);
         float2 halfExtent;
         int unusedTile;
         float unusedSeed;
@@ -218,10 +218,10 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     float bestHeightWeight = 0.0;
     float weaveSeedShift = 0.0;
 
-    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
+    [loop] for (int tearStampIndex = 0; tearStampIndex < count; tearStampIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(tearIndex, spot, run);
+        FairyToonGetTearData(tearStampIndex, spot, run);
         float2 halfExtent;
         int tileIdx;
         float seed;
@@ -336,7 +336,7 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     maxJunction *= crotchGuard;
     maxStressVeil *= crotchGuard;
     gradHeightUV *= crotchGuard;
-    clip(minCov - 0.12);
+    // Caller clips yarnCov. clip() inside this function makes FXC report the returned struct as uninitialized.
 
     // Step 2: Layer-2 Stress-Unzip Junction + Layer-3 Razor-Crisp Vertical Silk Ladders!
     float intactGate = smoothstep(0.36, 0.86, minCov);

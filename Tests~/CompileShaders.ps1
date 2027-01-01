@@ -499,7 +499,7 @@ foreach($pass in $passes) {
  # FXC retains unused VS outputs. Check actual signatures, not assumptions about PS stripping.
  $hull = $passName -eq 'Outline' -or ($passName -eq 'MotionVectors' -and !$NoOutline -and $pass.Pragmas -match '#pragma shader_feature[^\r\n]*\b_FT_OUTLINE\b')
  $coverageLayers = !$forward -and !$hull -and $mainLayers -and $activeCoverage -ne 'Opaque'
- $needsUV = ($tearEnabled -or $rollEnabled) -or (!$hull -and $(if($interactEnabled){$true}elseif($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')}))
+ $needsUV = ($tearEnabled -or $rollEnabled) -or (!$hull -and $(if($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')}))
  $expectedSemantics = @()
  if($needsUV) { $expectedSemantics += 8,9 }
  if($coverageLayers) {
@@ -510,6 +510,8 @@ foreach($pass in $passes) {
  $needsDissolveOS=$shaderName -eq 'FairyToon' -and !$coverageLayers -and $activeCoverage -ne 'Opaque' -and
      $passName -in @('SeeThroughMask','SeeThroughFakeShadow','SeeThroughEarlyZ')
  $interfaces=Test-StageInterface $stages $expectedSemantics $needsUV ($shaderName+'/'+$passName) $needsDissolveOS
+ $vertexStockingOS=[regex]::IsMatch((Get-StageSignature $stages.VS 'Output'),'(?m)^//\s+TEXCOORD\s+13\s+')
+ if($vertexStockingOS -ne [bool]$rollEnabled) { throw ($shaderName+'/'+$passName+': unexpected stocking object-position TEXCOORD13: '+$vertexStockingOS) }
  $bufferStatuses=@(); $resources=@()
  foreach($stage in @('VS','GS','PS')) {
  if(!$stages.ContainsKey($stage)) { continue }

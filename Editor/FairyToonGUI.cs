@@ -2269,6 +2269,15 @@ namespace NW.FairyToon.Editor
             EndSection();
         }
 
+        private bool TearChildRowsVisible()
+        {
+            if (!Searching) return true;
+            if (Prop("_StockingTearUVMode") != null && RowVisible("_StockingTearUVMode", null)) return true;
+            if (Prop("_StockingTearAtlasTex") != null && RowVisible("_StockingTearAtlasTex", null)) return true;
+            if (Prop("_StockingTearNoiseTex") != null && RowVisible("_StockingTearNoiseTex", null)) return true;
+            return false;
+        }
+
         private bool SheerSearchAllows(bool sheerOpen, bool tearOpen, bool rollOpen)
         {
             if (!Searching) return true;
@@ -2321,7 +2330,7 @@ namespace NW.FairyToon.Editor
             if (tearProp != null)
             {
                 P("_UseStockingTear");
-                if (tearOpen)
+                if (tearOpen && TearChildRowsVisible())
                 {
                     PushVertical(s_InnerHalf);
                     m_InnerDepth++;
@@ -2336,7 +2345,7 @@ namespace NW.FairyToon.Editor
             if (rollProp != null)
             {
                 P("_UseStockingRoll");
-                if (rollOpen)
+                if (rollOpen && (Prop("_StockingRollUVMode") == null || RowVisible("_StockingRollUVMode", null)))
                 {
                     PushVertical(s_InnerHalf);
                     m_InnerDepth++;

@@ -773,9 +773,6 @@ bool FairyToonNeedsDissolvePosition()
         needed = needed || (_UseMain2ndTex > 0.5 && round(_Main2ndDissolveParams.x) == 3.0)
                         || (_UseMain3rdTex > 0.5 && round(_Main3rdDissolveParams.x) == 3.0);
     #endif
-    #if defined(_FT_STOCKING_ROLL) && !defined(FAIRYTOON_GEM) && !defined(FAIRYTOON_FUR_SHELL)
-        needed = needed || (_StockingRollUVMode < 0.5 && (_RollDownParams.x < 1.02 || _RollDownParams.y < 1.02));
-    #endif
     return needed;
 }
 
