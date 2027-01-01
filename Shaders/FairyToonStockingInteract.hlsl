@@ -346,20 +346,18 @@ FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
     float3 dpx = ddx(positionWS);
     float3 dpy = ddy(positionWS);
 
-    UNITY_BRANCH if (!FairyToonIsStockingRollActive())
-        return res;
-
+    // One return. FXC reports this function's result as uninitialized at an early return.
+    UNITY_BRANCH if (FairyToonIsStockingRollActive())
+    {
     float effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase;
     FairyToonComputeStockingRollProfile(
         rollUV, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 
     float topEdge = effectiveRollV + rimWave;
-    // Caller clips edgeClip. Keeping clip() out of this function avoids FXC's uninitialized-return warning.
     res.edgeClip = (half)(topEdge - rollUV.y);
     res.active = (half)rampIn;
-    if (bandWidth <= 1e-5 || rampIn <= 1e-4)
-        return res;
-
+    if (bandWidth > 1e-5 && rampIn > 1e-4)
+    {
     float distBelow = topEdge - rollUV.y;
     // Soft lower-lip contact shadow just beneath the rolled donut cuff (t in [0.92, 1.24]).
     float tRaw = distBelow / bandWidth;
@@ -408,7 +406,8 @@ FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
             outNormalDeltaWS = tV * clamp(gradV, -0.72, 0.72) + tU * clamp(gradU, -0.25, 0.25);
         }
     }
-
+    }
+    }
     return res;
 }
 

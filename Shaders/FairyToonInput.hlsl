@@ -713,6 +713,7 @@ SAMPLER(sampler_ft_linear_clamp);
         #define FT_DISSOLVE_POSITION_OS(i) float3(i.uv0.zw, i.normalWS.w)
     #elif defined(FAIRYTOON_PASS_DEPTH) || defined(FAIRYTOON_PASS_TWOPASS_PRE) || defined(FAIRYTOON_PASS_SHADOWCASTER) || defined(FAIRYTOON_PASS_CHARSHADOW)
         #define FT_DISSOLVE_VARYINGS
+        #define FT_DISSOLVE_PACKED_NORMAL
         #define FT_TRANSFER_DISSOLVE(i,o) o.normalWS = i.positionOS.xyz;
         #define FT_DISSOLVE_POSITION_OS(i) i.normalWS
     #elif defined(FAIRYTOON_PASS_MOTIONVECTORS)

@@ -4119,6 +4119,11 @@ test('stocking wardrobe pull & roll synchronize PrePass and Forward vertex/clip 
     assert.ok(!/previousWS \+= interactDelta/.test(motion), 'MotionVectors must not copy the current interaction offset onto the previous frame');
     assert.ok(motion.indexOf('FairyToonApplyStockingPullPositionOnly(') < motion.indexOf('currentWS += towardCamera'), 'Outline motion applies Pull before the motion-only camera push');
     assert.match(interact, /FairyToonStockingHistoryValid\(\) \? _PrevPullOriginWS : _PullOriginWS/, 'missing history falls back to the current pull');
+    assert.match(passes, /#elif defined\(FT_DISSOLVE_PACKED_NORMAL\)\s+output\.normalWS = TransformWorldToObject\(deformedWS\);/);
+    assert.doesNotMatch(passes, /#else\s+output\.normalWS = TransformWorldToObject\(deformedWS\);/);
+    assert.match(hlslBody(passes, 'FairyToonMotionVertex'), /FT_LAYER_COVERAGE[\s\S]*output\.layerPosition = dissolveWS/);
+    assert.equal((read('Shaders/FairyToonStockingTear.hlsl').match(/return res;/g) || []).length, 1);
+    assert.equal((interact.match(/FairyToonStockingRollResult FairyToonEvaluateStockingRoll[\s\S]*?return res;/g) || []).length, 1);
     assert.match(read('Shaders/FairyToon.shader'), /Name "Outline"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL/);
     assert.match(read('Shaders/FairyToon.shader'), /Name "MotionVectors"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
 });

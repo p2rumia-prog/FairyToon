@@ -164,9 +164,9 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     float2 ddxWeave = ddxTear * weaveScale * 0.45;
     float2 ddyWeave = ddyTear * weaveScale * 0.45;
 
-    UNITY_BRANCH if (_TearCount < 0.5)
-        return res;
-
+    // One return. FXC reports this function's result as uninitialized at an early return.
+    UNITY_BRANCH if (_TearCount >= 0.5)
+    {
     res.active = 1.0;
     int count = min((int)round(_TearCount), 8);
 
@@ -407,6 +407,7 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     res.yarnCov = (half)saturate(minCov);
     res.bunchMask = (half)saturate(maxBunch);
     res.contactAO = (half)clamp(minAO, 0.50, 1.0);
+    }
     return res;
 }
 

@@ -842,7 +842,7 @@ void FairyToonStoreDeformedDissolveOS(inout FairyToonDepthVaryings output, float
         float3 deformedOS = TransformWorldToObject(deformedWS);
         output.uv0.zw = deformedOS.xy;
         output.normalWS.w = deformedOS.z;
-    #else
+    #elif defined(FT_DISSOLVE_PACKED_NORMAL)
         output.normalWS = TransformWorldToObject(deformedWS);
     #endif
 }
@@ -1112,6 +1112,9 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
     output.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1));
     output.uv0.xy = input.uv0;
     FT_TRANSFER_LAYERS(input, output)
+    #if defined(FT_LAYER_COVERAGE) && (defined(_FT_STOCKING_PULL) || defined(_FT_STOCKING_ROLL))
+        output.layerPosition = dissolveWS;
+    #endif
     #if defined(FT_DISSOLVE_MOTION_PACKED)
         // Match the visible surface after pull/roll. Outline also applies authored Z bias.
         // Exclude the motion-only towardCamera offset.
