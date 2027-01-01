@@ -650,7 +650,7 @@ namespace NW.FairyToon.Editor
             bool open = LayoutChoice(key, stored);
             var versionStyle = new GUIStyle(EditorStyles.label) { fontStyle = FontStyle.Bold };
             Rect position = EditorGUILayout.GetControlRect();
-            EditorGUI.LabelField(position, "FairyToon 0.2.3", versionStyle);
+            EditorGUI.LabelField(position, "FairyToon 0.7.0", versionStyle);
             bool nextVersion = EditorGUI.Foldout(position, open, GUIContent.none, true);
             if (nextVersion != stored) EditorPrefs.SetBool(key, nextVersion);
             if (!open) return;
@@ -2271,7 +2271,7 @@ namespace NW.FairyToon.Editor
         private void SheerFabric()
         {
 
-            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerMask", "_SheerNormalStrength", "_SheerRimAlpha", "_SheerUnattenuatedGloss", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
+            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerMask", "_SheerNormalStrength", "_SheerRimAlpha", "_SheerUnattenuatedGloss", "_UseStockingTear", "_StockingTearUVMode", "_StockingTearAtlasTex", "_StockingTearNoiseTex", "_UseStockingPull", "_UseStockingRoll", "_StockingRollUVMode", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
             if (!BeginSection("Sheer", "ft.Sheer", null, false, PropertyBlock.Sheer)) return;
             P("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.");
             var amount = Prop("_SheerAmount");
@@ -2284,26 +2284,26 @@ namespace NW.FairyToon.Editor
                 if (Prop("_SheerMask") != null) { P("_SheerMask"); ScaleOffset("_SheerMask"); }
                 if (Prop("_SheerNormalStrength") != null) P("_SheerNormalStrength");
                 if (Prop("_SheerUnattenuatedGloss") != null) P("_SheerUnattenuatedGloss");
-                var tearProp = Prop("_UseStockingTear");
-                if (tearProp != null)
+            }
+            var tearProp = Prop("_UseStockingTear");
+            if (tearProp != null)
+            {
+                P("_UseStockingTear");
+                if (Number(tearProp) > 0.5f || tearProp.hasMixedValue)
                 {
-                    P("_UseStockingTear");
-                    if (Number(tearProp) > 0.5f || tearProp.hasMixedValue)
-                    {
-                        if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
-                        if (Prop("_StockingTearAtlasTex") != null) P("_StockingTearAtlasTex");
-                        if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
-                    }
+                    if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
+                    if (Prop("_StockingTearAtlasTex") != null) P("_StockingTearAtlasTex");
+                    if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
                 }
-                if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
-                var rollProp = Prop("_UseStockingRoll");
-                if (rollProp != null)
+            }
+            if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
+            var rollProp = Prop("_UseStockingRoll");
+            if (rollProp != null)
+            {
+                P("_UseStockingRoll");
+                if (Number(rollProp) > 0.5f || rollProp.hasMixedValue)
                 {
-                    P("_UseStockingRoll");
-                    if (Number(rollProp) > 0.5f || rollProp.hasMixedValue)
-                    {
-                        if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
-                    }
+                    if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
                 }
             }
             EndSection();

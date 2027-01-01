@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Stocking wardrobe interaction on `FairyToon` and `FairyToon/TwoPassTransparent` (off by default): `_UseStockingPull` (`_FT_STOCKING_PULL`) applies a world-space pinch with an outward-normal clamp, and `_UseStockingRoll` (`_FT_STOCKING_ROLL`) rolls the stocking down from UV1 or object height, including the bunched ring, clip, and contact shading. Runtime vectors (`_PullOriginWS`, `_PullDeltaWS`, `_RollDownParams`, `_RollFallbackBounds`) stay hidden; the inspector exposes the toggles and `_StockingRollUVMode`.
+- CharacterMaskPass builds `_FT_CharacterDepth` from `cameraTargetDescriptor` so cameras that render to the backbuffer or an offscreen RT without intermediate attachments no longer fail on imported `backBufferDepth`.
+
+## 0.6.0
+
+- Stocking combat tear on `FairyToon` and `FairyToon/TwoPassTransparent` (off by default): `_UseStockingTear` (`_FT_STOCKING_TEAR`) samples a 2x2 physics atlas and ladder-weave map, cuts holes before sheer/wetness, draws tangent silk ladders, and guards the UV1 crotch. Runtime tear spots/runs stay hidden MaterialPropertyBlock fields.
+- Endfield Depth Edge Rim is directional (day follows the light, night follows world up). Light Rim and Fresnel rim keep a dark-cloth floor (`lerp(0.42, diffuseLit, _EFRimAlbedo)`). Removed unused `_EFHairStrandLines` / `_EFHairStrandFreq`.
+
 ## 0.5.0
 
 - **Breaking (Wetness):** Replaced FairyToon's procedural limb-bone trails and droplets (`_WetStreakAmount/Scale/Darken/Bump/Flow/Axis`, `_WetDropAmount/Scale`, `_WetGlintAmount`, and `FairyToonWetness.trailAnimator` / `_FT_WetBone*` globals) with animated 8x8 flipbook rain streaks projected biplanarly in the character root frame (`_FT_WetRainMask`, `_FT_WetRainNormal`, `_FT_WetRain0/1`, `_FT_WetRootPos/Right/Forward`, and per-material `_WetRainAmount`). Technique reference: Unity樱花兔 RainDecal tutorial; textures are supplied by the consumer via `FairyToonWetness`.
