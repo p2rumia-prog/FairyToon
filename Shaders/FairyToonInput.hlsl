@@ -148,6 +148,8 @@ CBUFFER_START(UnityPerMaterial)
     float4 _PrevPullDeltaWS;
     half   _UseStockingRoll;
     half   _StockingRollUVMode;
+    half   _PrevStockingRollUVMode;
+    half   _StockingHistoryValid;
     float4 _RollDownParams;
     float4 _RollFallbackBounds;
     float4 _PrevRollDownParams;
@@ -646,8 +648,7 @@ SAMPLER(sampler_ft_linear_clamp);
 #if (defined(FAIRYTOON_PASS_FORWARD) && \
      (defined(_FT_MAIN_LAYERS) || defined(_FT_EMISSION) || defined(_FT_NORMAL2ND_UV) || defined(_FT_GLITTER_UV) || defined(_FT_REFLECTION_UV))) || \
     defined(FT_LAYER_COVERAGE) || (defined(FAIRYTOON_PASS_DEPTHNORMALS) && defined(_FT_NORMAL2ND_UV)) || \
-    (defined(_FT_STOCKING_TEAR) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE))) || \
-    (defined(_FT_STOCKING_ROLL) && !(defined(FAIRYTOON_PASS_MOTIONVECTORS) && defined(_FT_OUTLINE)))
+    defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
     #define FT_LAYER_EXTRA_UVS
     #define FT_LAYER_ATTRIBUTES \
         float2 uv1 : TEXCOORD1; \
@@ -738,11 +739,11 @@ SAMPLER(sampler_ft_linear_clamp);
     #define FT_STOCKING_OS
     #define FT_STOCKING_OS_VARYINGS float3 stockingPositionOS : TEXCOORD13;
     #define FT_TRANSFER_STOCKING_OS(i,o) o.stockingPositionOS = i.positionOS.xyz;
-    #define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), i.stockingPositionOS)
+    #define FT_LAYER_CONTEXT(i,f) FairyToonStockingContext(FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i)), i.stockingPositionOS)
 #else
     #define FT_STOCKING_OS_VARYINGS
     #define FT_TRANSFER_STOCKING_OS(i,o)
-    #define FT_LAYER_CONTEXT(i,f) FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i))
+    #define FT_LAYER_CONTEXT(i,f) FairyToonStockingContext(FairyToonDissolveContext(FT_RAW_LAYER_CONTEXT(i,f), FT_DISSOLVE_POSITION_OS(i)), float3(0,0,0))
 #endif
 #define FT_LAYER_VARYINGS FT_UV_VARYINGS FT_GEOMETRY_VARYINGS FT_DISSOLVE_VARYINGS FT_STOCKING_OS_VARYINGS
 #define FT_TRANSFER_LAYERS(i,o) FT_TRANSFER_UVS(i,o) FT_TRANSFER_GEOMETRY(i,o) FT_TRANSFER_DISSOLVE(i,o) FT_TRANSFER_STOCKING_OS(i,o)
@@ -752,8 +753,15 @@ struct FairyToonLayerContext
     float2 uv0, uv1, uv2, uv3, uvMat;
     float nv, nvabs;
     float3 positionOS;
+    float3 stockingPositionOS;
     half rightHand, facing;
 };
+
+FairyToonLayerContext FairyToonStockingContext(FairyToonLayerContext c, float3 stockingPositionOS)
+{
+    c.stockingPositionOS = stockingPositionOS;
+    return c;
+}
 
 bool FairyToonNeedsDissolvePosition()
 {

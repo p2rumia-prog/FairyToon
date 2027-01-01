@@ -15,6 +15,11 @@ float3 FairyToonSafeNormInteract(float3 v, float3 fallback)
     return lenSq > 1e-10 ? v * rsqrt(lenSq) : fallback;
 }
 
+bool FairyToonStockingHistoryValid()
+{
+    return _StockingHistoryValid > 0.5;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Interaction A: Elastic Soft-Pinch Pull (_FT_STOCKING_PULL)
 
@@ -96,7 +101,9 @@ void FairyToonApplyStockingPullPositionOnlyPrev(inout float3 positionWS, float3 
 {
     float3 dummyT = float3(1.0, 0.0, 0.0);
     float3 nWS = normalWS;
-    FairyToonApplyStockingPullVertexParams(positionWS, nWS, dummyT, _PrevPullOriginWS, _PrevPullDeltaWS);
+    float4 originWS = FairyToonStockingHistoryValid() ? _PrevPullOriginWS : _PullOriginWS;
+    float4 deltaWS = FairyToonStockingHistoryValid() ? _PrevPullDeltaWS : _PullDeltaWS;
+    FairyToonApplyStockingPullVertexParams(positionWS, nWS, dummyT, originWS, deltaWS);
 }
 
 // Evaluates per-pixel stretch thinning factor in [0, 1] by measuring perpendicular distance from displaced
@@ -104,23 +111,25 @@ void FairyToonApplyStockingPullPositionOnlyPrev(inout float3 positionWS, float3 
 // without requiring any extra VS-to-PS interpolator register!).
 half FairyToonEvaluateStockingPullThinning(float3 positionWS)
 {
+    half thinning = 0.0;
     float radius = _PullOriginWS.w;
     float stretch01 = saturate(_PullDeltaWS.w);
-    UNITY_BRANCH if (radius <= 1e-4 || stretch01 <= 1e-4)
-        return 0.0;
-
-    float3 origin = _PullOriginWS.xyz;
-    float3 delta = _PullDeltaWS.xyz;
-    float3 rel = positionWS - origin;
-    float deltaLenSq = dot(delta, delta);
-    float t = deltaLenSq > 1e-8 ? saturate(dot(rel, delta) / deltaLenSq) : 0.0;
-    float radialDist = length(rel - delta * t);
-    if (radialDist >= radius)
-        return 0.0;
-
-    float u = smoothstep(radius, 0.0, radialDist);
-    float w = pow(max(u, 0.0), 1.45);
-    return (half)saturate(w * stretch01);
+    UNITY_BRANCH if (radius > 1e-4 && stretch01 > 1e-4)
+    {
+        float3 origin = _PullOriginWS.xyz;
+        float3 delta = _PullDeltaWS.xyz;
+        float3 rel = positionWS - origin;
+        float deltaLenSq = dot(delta, delta);
+        float t = deltaLenSq > 1e-8 ? saturate(dot(rel, delta) / deltaLenSq) : 0.0;
+        float radialDist = length(rel - delta * t);
+        if (radialDist < radius)
+        {
+            float u = smoothstep(radius, 0.0, radialDist);
+            float w = pow(max(u, 0.0), 1.45);
+            thinning = (half)saturate(w * stretch01);
+        }
+    }
+    return thinning;
 }
 
 #endif // _FT_STOCKING_PULL
@@ -140,9 +149,9 @@ bool FairyToonIsStockingRollActiveParams(float4 rollDownParams)
     return rollDownParams.x < 1.02 || rollDownParams.y < 1.02;
 }
 
-float2 FairyToonResolveStockingRollUVParams(float2 uv1, float3 positionOS, float4 fallbackBounds)
+float2 FairyToonResolveStockingRollUVParams(float2 uv1, float3 positionOS, float4 fallbackBounds, float uvMode)
 {
-    if (_StockingRollUVMode > 0.5)
+    if (uvMode > 0.5)
         return uv1;
 
     float minY = fallbackBounds.x;
@@ -156,7 +165,7 @@ float2 FairyToonResolveStockingRollUVParams(float2 uv1, float3 positionOS, float
 
 float2 FairyToonResolveStockingRollUV(float2 uv1, float3 positionOS)
 {
-    return FairyToonResolveStockingRollUVParams(uv1, positionOS, _RollFallbackBounds);
+    return FairyToonResolveStockingRollUVParams(uv1, positionOS, _RollFallbackBounds, _StockingRollUVMode);
 }
 
 // Evaluates coordinated pelvis + independent left/right leg roll height, dynamic cuff bandWidth,
@@ -263,13 +272,16 @@ void FairyToonApplyStockingRollPositionOnlyPrev(
     float2 uv1,
     float3 positionOS)
 {
-    UNITY_BRANCH if (!FairyToonIsStockingRollActiveParams(_PrevRollDownParams))
+    float historyMode = FairyToonStockingHistoryValid() ? _PrevStockingRollUVMode : _StockingRollUVMode;
+    float4 historyBounds = FairyToonStockingHistoryValid() ? _PrevRollFallbackBounds : _RollFallbackBounds;
+    float4 historyRoll = FairyToonStockingHistoryValid() ? _PrevRollDownParams : _RollDownParams;
+    UNITY_BRANCH if (!FairyToonIsStockingRollActiveParams(historyRoll))
         return;
 
-    float2 rollUV = FairyToonResolveStockingRollUVParams(uv1, positionOS, _PrevRollFallbackBounds);
+    float2 rollUV = FairyToonResolveStockingRollUVParams(uv1, positionOS, historyBounds, historyMode);
     float effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase;
     FairyToonComputeStockingRollProfileParams(
-        rollUV, _PrevRollDownParams, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
+        rollUV, historyRoll, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
 
     if (bandWidth <= 1e-5 || bunchThickness <= 1e-6)
         return;
@@ -296,7 +308,7 @@ void FairyToonStockingRollClipOnly(FairyToonLayerContext c)
     UNITY_BRANCH if (!FairyToonIsStockingRollActive())
         return;
 
-    float2 rollUV = FairyToonResolveStockingRollUV(c.uv1, c.positionOS);
+    float2 rollUV = FairyToonResolveStockingRollUV(c.uv1, c.stockingPositionOS);
     float effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase;
     FairyToonComputeStockingRollProfile(
         rollUV, effectiveRollV, rimWave, bandWidth, bunchThickness, rampIn, rolledAmount, legPhase);
@@ -325,7 +337,7 @@ FairyToonStockingRollResult FairyToonEvaluateStockingRoll(
     outNormalDeltaWS = float3(0.0, 0.0, 0.0);
 
     // Evaluate screen-space derivatives BEFORE any dynamic branch (FXC / D3D12 safe).
-    float2 rollUV = FairyToonResolveStockingRollUV(c.uv1, c.positionOS);
+    float2 rollUV = FairyToonResolveStockingRollUV(c.uv1, c.stockingPositionOS);
     float2 ddxRoll = ddx(rollUV);
     float2 ddyRoll = ddy(rollUV);
     float3 dpx = ddx(positionWS);

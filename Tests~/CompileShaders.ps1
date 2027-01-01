@@ -358,15 +358,20 @@ foreach($pass in $passes) {
  $passWetness=if($canWet -and $Wetness -eq 'Both'){@($false,$true)}else{@($canWet -and $Wetness -eq 'On')}
  $canStockingTear=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_STOCKING_TEAR\b'
  $passStockingTear=if($canStockingTear -and $StockingTear -eq 'Both'){@($false,$true)}else{@($canStockingTear -and $StockingTear -eq 'On')}
- $canStockingInteract=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_STOCKING_ROLL\b'
- $passStockingInteract=if($canStockingInteract -and $StockingInteract -eq 'Both'){@($false,$true)}else{@($canStockingInteract -and $StockingInteract -eq 'On')}
+ $canStockingPull=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_STOCKING_PULL\b'
+ $canStockingRoll=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_STOCKING_ROLL\b'
+ $canStockingInteract=$canStockingPull -or $canStockingRoll
+ $passStockingInteract=if($canStockingInteract -and $StockingInteract -eq 'Both'){@('Off','Pull','Roll','PullRoll')}elseif($canStockingInteract -and $StockingInteract -eq 'On'){@('PullRoll')}else{@('Off')}
  # Outline has no model keyword; its existing Toon representative exercises its material-model guard.
  $canIris=$pass.Pragmas -match '#pragma\s+shader_feature_local\s+_\s+_FT_EF_IRIS\b'
  if($passName -in @('ShadowCaster','CharacterShadow') -and $canIris) { throw ('Light-view pass declares iris shift: '+$passName) }
  $passIris=if($canIris -and $Iris -eq 'Both'){@($false,$true)}else{@($canIris -and $Iris -eq 'On')}
  foreach($wet in $passWetness) {
  foreach($tearEnabled in $passStockingTear) {
- foreach($interactEnabled in $passStockingInteract) {
+ foreach($interactMode in $passStockingInteract) {
+ $pullEnabled=$interactMode -eq 'Pull' -or $interactMode -eq 'PullRoll'
+ $rollEnabled=$interactMode -eq 'Roll' -or $interactMode -eq 'PullRoll'
+ $interactEnabled=$pullEnabled -or $rollEnabled
  foreach($irisEnabled in $passIris) {
  $pupilModes=if($IrisMatrix -and $irisEnabled){@('Runtime','Layer','Fold','Surface')}else{@('Runtime')}
  foreach($pupilMode in $pupilModes) {
@@ -405,7 +410,8 @@ foreach($pass in $passes) {
  if($NoReflection) { $source+='#undef _FT_REFLECTION'+$nl }
  if($wet) { $source+='#define _FT_WET 1'+$nl }
  if($tearEnabled) { $source+='#define _FT_STOCKING_TEAR 1'+$nl }
- if($interactEnabled) { $source+='#define _FT_STOCKING_PULL 1'+$nl+'#define _FT_STOCKING_ROLL 1'+$nl }
+ if($pullEnabled) { $source+='#define _FT_STOCKING_PULL 1'+$nl }
+ if($rollEnabled) { $source+='#define _FT_STOCKING_ROLL 1'+$nl }
  if($NoShadowRamp) { $source+='#undef _FT_SHADOW_RAMP'+$nl }
  if(!$featureConfiguration.MatCap) { $source+='#undef _FT_MATCAP'+$nl }
  switch($lightingConfiguration.ShadowMode) {
@@ -493,7 +499,7 @@ foreach($pass in $passes) {
  # FXC retains unused VS outputs. Check actual signatures, not assumptions about PS stripping.
  $hull = $passName -eq 'Outline' -or ($passName -eq 'MotionVectors' -and !$NoOutline -and $pass.Pragmas -match '#pragma shader_feature[^\r\n]*\b_FT_OUTLINE\b')
  $coverageLayers = !$forward -and !$hull -and $mainLayers -and $activeCoverage -ne 'Opaque'
- $needsUV = !$hull -and $(if($tearEnabled -or $interactEnabled){$true}elseif($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')})
+ $needsUV = ($tearEnabled -or $rollEnabled) -or (!$hull -and $(if($interactEnabled){$true}elseif($forward){$mainLayers -or $emission -or ($normal2nd -and $Normal2ndUV -ne 'UV0') -or ($glitter -and $GlitterUV -ne 'UV0')}else{$coverageLayers -or ($normal2nd -and $Normal2ndUV -ne 'UV0')}))
  $expectedSemantics = @()
  if($needsUV) { $expectedSemantics += 8,9 }
  if($coverageLayers) {

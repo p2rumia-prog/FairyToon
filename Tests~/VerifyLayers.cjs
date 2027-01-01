@@ -129,7 +129,7 @@ for (const [variant] of specialVariants) test(variant + ' exposes the parity-fix
     const renderDefaults = new Set(['_TransparentMode', '_Cull', '_ZWrite', '_SrcBlend', '_DstBlend',
         '_SrcBlendAlpha', '_DstBlendAlpha', '_AlphaToMask']);
     for (const [name, value] of current) {
-        if (/^_(?:UseWet|Wet|UseStockingTear|StockingTear|Tear|UseStockingPull|PullOriginWS|PullDeltaWS|PrevPullOriginWS|PrevPullDeltaWS|UseStockingRoll|StockingRoll|RollDownParams|RollFallbackBounds|PrevRollDownParams|PrevRollFallbackBounds)/.test(name)) continue; // First wetness & stocking passes are main/TwoPass-only.
+        if (/^_(?:UseWet|Wet|UseStockingTear|StockingTear|Tear|UseStockingPull|PullOriginWS|PullDeltaWS|PrevPullOriginWS|PrevPullDeltaWS|UseStockingRoll|StockingRoll|PrevStockingRollUVMode|StockingHistoryValid|RollDownParams|RollFallbackBounds|PrevRollDownParams|PrevRollFallbackBounds)/.test(name)) continue; // First wetness & stocking passes are main/TwoPass-only.
         assert.ok(actual.has(name), variant + ' missing ' + name);
         assert.equal(actual.get(name).type, value.type, name + ' type');
         if (!renderDefaults.has(name)) assert.equal(actual.get(name).value, value.value, name + ' default');
@@ -688,7 +688,8 @@ test('body coverage is layered; outline and motion hull use base alpha only', ()
     const seeThrough = read('Shaders/FairyToonSeeThrough.hlsl');
     assert.ok(passes.includes('FairyToonLayeredBase(s.layers, s.layer2, s.layer3, s.dissolveEdge, s.layerDissolveEdges)'));
     assert.ok(passes.includes('clip(FairyToonLayeredBase(layers).a'));
-    assert.equal((passes.match(/FairyToonDepthClip\(FT_LAYER_CONTEXT/g) || []).length, 7);
+    assert.equal((passes.match(/FairyToonDepthClip\(FT_LAYER_CONTEXT/g) || []).length, 5);
+    assert.equal((passes.match(/FairyToonStockingHardClip\(FT_LAYER_CONTEXT/g) || []).length, 2);
     assert.equal((seeThrough.match(/FairyToonDepthClip\(FT_LAYER_CONTEXT/g) || []).length, 3);
     assert.ok(!passes.includes('FairyToonDepthClip(input.uv0)'));
     assert.ok(!seeThrough.includes('FairyToonDepthClip(input.uv0)'));
@@ -3832,8 +3833,10 @@ test('3D Iris camera passes share skinned inputs and both light-view casters sta
     const outline=hlslBody(irisPasses,'FairyToonOutlineVertexProgram');
     assert.ok(outline.indexOf('FairyToonEFPupilVertexPositionWS')<outline.indexOf('FairyToonOutlineOffsetOS'));
     const motion=hlslBody(irisPasses,'FairyToonMotionVertex');
-    assert.match(motion,/currentWS = [^;]+\+ pupilShiftWS \+ towardCamera/);
-    assert.match(motion,/previousWS = [^;]+\+ pupilShiftWS \+ towardCamera/);
+    assert.match(motion,/currentWS = [^;]+\+ pupilShiftWS;/);
+    assert.match(motion,/previousWS = [^;]+\+ pupilShiftWS;/);
+    assert.match(motion,/currentWS \+= towardCamera;/);
+    assert.match(motion,/previousWS \+= towardCamera;/);
     for(const name of ['FairyToonShadowVertex','FairyToonCharShadowVertex']) assert.doesNotMatch(hlslBody(irisPasses,name),/EFPupil|EFIris/);
     assert.match(hlslBody(input,'FairyToonEFHeadFrame'),/_FaceForward[\s\S]*_FaceRight[\s\S]*_SeeThroughHead/);
 });
@@ -4099,7 +4102,12 @@ test('stocking wardrobe pull & roll synchronize PrePass and Forward vertex/clip 
     assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_PULL", On\(material, "_UseStockingPull"\)\);/);
     assert.match(setup, /SetKeyword\(material, "_FT_STOCKING_ROLL", On\(material, "_UseStockingRoll"\)\);/);
     assert.match(input, /#define FT_STOCKING_OS/);
-    assert.match(input, /FT_LAYER_CONTEXT\(i,f\) FairyToonDissolveContext\(FT_RAW_LAYER_CONTEXT\(i,f\), i\.stockingPositionOS\)/);
+    assert.match(input, /FT_LAYER_CONTEXT\(i,f\) FairyToonStockingContext\(FairyToonDissolveContext\(FT_RAW_LAYER_CONTEXT\(i,f\), FT_DISSOLVE_POSITION_OS\(i\)\), i\.stockingPositionOS\)/);
+    assert.doesNotMatch(input, /\(defined\(_FT_STOCKING_TEAR\) && !\(defined\(FAIRYTOON_PASS_MOTIONVECTORS\) && defined\(_FT_OUTLINE\)\)\)/);
+    const outlineFragment = hlslBody(passes, 'FairyToonOutlineFragment');
+    assert.ok(outlineFragment.includes('FairyToonStockingHardClip('), 'Outline clips tear/roll without the body alpha helper');
+    assert.ok(!outlineFragment.includes('FairyToonDepthClip('), 'Outline must not call FairyToonDepthClip');
+    assert.ok(passes.indexOf('void FairyToonStockingHardClip(') < passes.indexOf('half4 FairyToonOutlineFragment('), 'stocking hard clip is declared before Outline');
     const outline = read('Shaders/FairyToon.shader');
     assert.match(outline, /Name "Outline"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
     assert.match(outline, /Name "SeeThroughMask"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_ROLL/);
@@ -4107,4 +4115,20 @@ test('stocking wardrobe pull & roll synchronize PrePass and Forward vertex/clip 
     const motion = hlslBody(passes, 'FairyToonMotionVertex');
     assert.ok(motion.includes('FairyToonApplyStockingRollPositionOnlyPrev(') && motion.includes('FairyToonApplyStockingPullPositionOnlyPrev('), 'MotionVectors rebuild previous-frame stocking deformation');
     assert.ok(!/previousWS \+= interactDelta/.test(motion), 'MotionVectors must not copy the current interaction offset onto the previous frame');
+    assert.ok(motion.indexOf('FairyToonApplyStockingPullPositionOnly(') < motion.indexOf('currentWS += towardCamera'), 'Outline motion applies Pull before the motion-only camera push');
+    assert.match(interact, /FairyToonStockingHistoryValid\(\) \? _PrevPullOriginWS : _PullOriginWS/, 'missing history falls back to the current pull');
+    assert.match(read('Shaders/FairyToon.shader'), /Name "Outline"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL/);
+    assert.match(read('Shaders/FairyToon.shader'), /Name "MotionVectors"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR/);
+});
+
+test('stocking Outline and MotionVectors compile tear-only, pull-only and roll-only UV paths', () => {
+    const input = read('Shaders/FairyToonInput.hlsl');
+    const passes = read('Shaders/FairyToonPasses.hlsl');
+    const shader = read('Shaders/FairyToon.shader');
+    assert.match(input, /defined\(_FT_STOCKING_TEAR\) \|\| defined\(_FT_STOCKING_ROLL\)/);
+    assert.match(passes, /struct FairyToonMotionAttributes[\s\S]*FT_LAYER_ATTRIBUTES/);
+    assert.match(shader, /Name "Outline"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_ROLL/);
+    assert.match(shader, /Name "MotionVectors"[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_TEAR[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_PULL[\s\S]*?#pragma shader_feature_local _ _FT_STOCKING_ROLL/);
+    assert.match(read('Shaders/FairyToon.shader'), /_StockingHistoryValid \("Stocking History Valid", Float\) = 0/);
+    assert.match(read('Shaders/FairyToonTwoPassTransparent.shader'), /_StockingHistoryValid \("Stocking History Valid", Float\) = 0/);
 });

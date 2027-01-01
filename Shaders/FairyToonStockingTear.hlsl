@@ -86,10 +86,10 @@ void FairyToonStockingTearClipOnly(FairyToonLayerContext c)
 
     int count = min((int)round(_TearCount), 8);
     float minCov = 1.0;
-    [loop] for (int i = 0; i < count; i++)
+    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(i, spot, run);
+        FairyToonGetTearData(tearIndex, spot, run);
         float2 halfExtent;
         int tileIdx;
         float unusedSeed;
@@ -178,10 +178,10 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     //   so both the corridor envelope and every internal vertical silk track curve cleanly inward
     //   along the exact tangent streamlines emerging from the tear's widest tips!
     float2 uvFlow = uv;
-    [loop] for (int i = 0; i < count; i++)
+    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(i, spot, run);
+        FairyToonGetTearData(tearIndex, spot, run);
         float2 halfExtent;
         int unusedTile;
         float unusedSeed;
@@ -218,10 +218,10 @@ FairyToonStockingTearResult FairyToonEvaluateStockingTear(
     float bestHeightWeight = 0.0;
     float weaveSeedShift = 0.0;
 
-    [loop] for (int i = 0; i < count; i++)
+    [loop] for (int tearIndex = 0; tearIndex < count; tearIndex++)
     {
         float4 spot, run;
-        FairyToonGetTearData(i, spot, run);
+        FairyToonGetTearData(tearIndex, spot, run);
         float2 halfExtent;
         int tileIdx;
         float seed;

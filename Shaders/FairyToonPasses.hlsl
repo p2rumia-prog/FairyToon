@@ -11,6 +11,17 @@
     #include "FairyToonStockingInteract.hlsl"
 #endif
 
+// Tear/Roll coverage only. Outline keeps its own FairyToonClipAlpha path.
+void FairyToonStockingHardClip(FairyToonLayerContext layers)
+{
+    #if defined(_FT_STOCKING_ROLL)
+        FairyToonStockingRollClipOnly(layers);
+    #endif
+    #if defined(_FT_STOCKING_TEAR)
+        FairyToonStockingTearClipOnly(layers);
+    #endif
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Outline hull (shared by the Outline and MotionVectors passes)
 
@@ -755,7 +766,7 @@ half4 FairyToonOutlineFragment(FairyToonOutlineVaryings input, FRONT_FACE_TYPE i
     half4 base = FairyToonBaseColor(uvMain, input.uv0, FT_DISSOLVE_POSITION_OS(input));
     half alpha = FairyToonClipAlpha(base.a);
     #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
-        FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
+        FairyToonStockingHardClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
     #endif
     half4 col = _OutlineColor * SAMPLE_TEXTURE2D(_OutlineTex, sampler_MainTex, input.uv0 * _OutlineTex_ST.xy + _OutlineTex_ST.zw);
 
@@ -1051,9 +1062,9 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
         towardCamera = GetWorldSpaceNormalizeViewDir(positionWS) * (length(TransformObjectToWorldDir(offset, false)) * 2.0 + 0.0005);
     #endif
 
-    float3 currentWS = TransformObjectToWorld(positionOS) + pupilShiftWS + towardCamera;
-    float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1)).xyz + pupilShiftWS + towardCamera;
-    // Stocking follows the same hull/body position the colour pass writes, including outline extrusion.
+    // Match the visible Outline / Forward order: deform the hull or body first, then apply the motion-only camera push.
+    float3 currentWS = TransformObjectToWorld(positionOS) + pupilShiftWS;
+    float3 previousWS = mul(UNITY_PREV_MATRIX_M, float4(previousOS, 1)).xyz + pupilShiftWS;
     #if defined(_FT_STOCKING_ROLL) || defined(_FT_STOCKING_PULL)
         float3 currentNormalWS = TransformObjectToWorldNormal(input.normalOS);
         float3 previousNormalWS = currentNormalWS;
@@ -1067,6 +1078,8 @@ FairyToonMotionVaryings FairyToonMotionVertex(FairyToonMotionAttributes input)
             FairyToonApplyStockingPullPositionOnlyPrev(previousWS, previousNormalWS);
         #endif
     #endif
+    currentWS += towardCamera;
+    previousWS += towardCamera;
     output.positionCS = TransformWorldToHClip(currentWS);
     output.positionCSNoJitter = mul(_NonJitteredViewProjMatrix, float4(currentWS, 1));
     output.previousPositionCSNoJitter = mul(_PrevViewProjMatrix, float4(previousWS, 1));
@@ -1103,7 +1116,7 @@ float4 FairyToonMotionFragment(FairyToonMotionVaryings input, FRONT_FACE_TYPE is
             clip(FairyToonBaseColor(uvMain, input.uv0.xy, FT_DISSOLVE_POSITION_OS(input)).a - max(_Cutoff, 0.001));
         #endif
         #if defined(_FT_STOCKING_TEAR) || defined(_FT_STOCKING_ROLL)
-            FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
+            FairyToonStockingHardClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));
         #endif
     #else
         FairyToonDepthClip(FT_LAYER_CONTEXT(input, IS_FRONT_VFACE(isFront, 1.0, -1.0)));

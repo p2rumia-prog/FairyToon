@@ -2269,14 +2269,46 @@ namespace NW.FairyToon.Editor
             EndSection();
         }
 
+        private bool SheerSearchAllows(bool sheerOpen, bool tearOpen, bool rollOpen)
+        {
+            if (!Searching) return true;
+            if (RowVisible("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.")) return true;
+            if (sheerOpen)
+            {
+                if (RowVisible("_SheerColor", "Skin Color", "Skin seen through the fabric (already dimmed by it).")) return true;
+                if (RowVisible("_SheerPower", "Edge Falloff", "Higher keeps the skin to the part facing the view; the edges show the fabric colour.")) return true;
+                if (RowVisible("_SheerAlpha", "Min Alpha", "Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return true;
+                if (Prop("_SheerRimAlpha") != null && RowVisible("_SheerRimAlpha", null)) return true;
+                if (Prop("_SheerMask") != null && (RowVisible("_SheerMask", null) || LabelOnly("ft.Tiling") || LabelOnly("ft.Offset"))) return true;
+                if (Prop("_SheerNormalStrength") != null && RowVisible("_SheerNormalStrength", null)) return true;
+                if (Prop("_SheerUnattenuatedGloss") != null && RowVisible("_SheerUnattenuatedGloss", null)) return true;
+            }
+            if (Prop("_UseStockingTear") != null && RowVisible("_UseStockingTear", null)) return true;
+            if (tearOpen)
+            {
+                if (Prop("_StockingTearUVMode") != null && RowVisible("_StockingTearUVMode", null)) return true;
+                if (Prop("_StockingTearAtlasTex") != null && RowVisible("_StockingTearAtlasTex", null)) return true;
+                if (Prop("_StockingTearNoiseTex") != null && RowVisible("_StockingTearNoiseTex", null)) return true;
+            }
+            if (Prop("_UseStockingPull") != null && RowVisible("_UseStockingPull", null)) return true;
+            if (Prop("_UseStockingRoll") != null && RowVisible("_UseStockingRoll", null)) return true;
+            if (rollOpen && Prop("_StockingRollUVMode") != null && RowVisible("_StockingRollUVMode", null)) return true;
+            return false;
+        }
+
         private void SheerFabric()
         {
 
-            if (!SearchAllows("_SheerAmount", "_SheerColor", "_SheerPower", "_SheerAlpha", "_SheerMask", "_SheerNormalStrength", "_SheerRimAlpha", "_SheerUnattenuatedGloss", "_UseStockingTear", "_StockingTearUVMode", "_StockingTearAtlasTex", "_StockingTearNoiseTex", "_UseStockingPull", "_UseStockingRoll", "_StockingRollUVMode", "_SheerAmount|Sheer|Thin fabric such as stockings: the skin colour shows where the fabric faces the view.", "_SheerColor|Skin Color|Skin seen through the fabric (already dimmed by it).", "_SheerPower|Edge Falloff|Higher keeps the skin to the part facing the view; the edges show the fabric colour.", "_SheerAlpha|Min Alpha|Transparent materials: alpha where the fabric faces the view (most see-through); the edges stay opaque.")) return;
+            var amount = Prop("_SheerAmount");
+            var tearProp = Prop("_UseStockingTear");
+            var rollProp = Prop("_UseStockingRoll");
+            bool sheerOpen = LayoutChoice("sheer-amount", amount != null && (amount.hasMixedValue || Number(amount) > 0f));
+            bool tearOpen = LayoutChoice("stocking-tear", tearProp != null && (tearProp.hasMixedValue || Number(tearProp) > 0.5f));
+            bool rollOpen = LayoutChoice("stocking-roll", rollProp != null && (rollProp.hasMixedValue || Number(rollProp) > 0.5f));
+            if (!SheerSearchAllows(sheerOpen, tearOpen, rollOpen)) return;
             if (!BeginSection("Sheer", "ft.Sheer", null, false, PropertyBlock.Sheer)) return;
             P("_SheerAmount", "Sheer", "Thin fabric such as stockings: the skin colour shows where the fabric faces the view.");
-            var amount = Prop("_SheerAmount");
-            if (amount != null && (Number(amount) > 0f || amount.hasMixedValue))
+            if (sheerOpen)
             {
                 P("_SheerColor", "Skin Color", "Skin seen through the fabric (already dimmed by it).");
                 P("_SheerPower", "Edge Falloff", "Higher keeps the skin to the part facing the view; the edges show the fabric colour.");
@@ -2286,29 +2318,31 @@ namespace NW.FairyToon.Editor
                 if (Prop("_SheerNormalStrength") != null) P("_SheerNormalStrength");
                 if (Prop("_SheerUnattenuatedGloss") != null) P("_SheerUnattenuatedGloss");
             }
-            var tearProp = Prop("_UseStockingTear");
             if (tearProp != null)
             {
                 P("_UseStockingTear");
-                if (LayoutChoice("stocking-tear", tearProp.hasMixedValue || Number(tearProp) > 0.5f))
+                if (tearOpen)
                 {
-                    EditorGUI.indentLevel++;
+                    PushVertical(s_InnerHalf);
+                    m_InnerDepth++;
                     if (Prop("_StockingTearUVMode") != null) P("_StockingTearUVMode");
-                    if (Prop("_StockingTearAtlasTex") != null) P("_StockingTearAtlasTex");
-                    if (Prop("_StockingTearNoiseTex") != null) P("_StockingTearNoiseTex");
-                    EditorGUI.indentLevel--;
+                    if (Prop("_StockingTearAtlasTex") != null) Tex("_StockingTearAtlasTex", null, "Tear Physics Atlas (2x2 RGBA)");
+                    if (Prop("_StockingTearNoiseTex") != null) Tex("_StockingTearNoiseTex", null, "Tear Ladder Weave (R rib, G weft, B height, A reach)");
+                    PopVertical();
+                    m_InnerDepth--;
                 }
             }
             if (Prop("_UseStockingPull") != null) P("_UseStockingPull");
-            var rollProp = Prop("_UseStockingRoll");
             if (rollProp != null)
             {
                 P("_UseStockingRoll");
-                if (LayoutChoice("stocking-roll", rollProp.hasMixedValue || Number(rollProp) > 0.5f))
+                if (rollOpen)
                 {
-                    EditorGUI.indentLevel++;
+                    PushVertical(s_InnerHalf);
+                    m_InnerDepth++;
                     if (Prop("_StockingRollUVMode") != null) P("_StockingRollUVMode");
-                    EditorGUI.indentLevel--;
+                    PopVertical();
+                    m_InnerDepth--;
                 }
             }
             EndSection();
